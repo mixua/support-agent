@@ -41,7 +41,9 @@ describe("web demo", () => {
     const page = await fetch(base + "/");
     expect(page.status).toBe(200);
     expect(page.headers.get("content-security-policy")).toContain("default-src 'self'");
-    expect(await page.text()).toContain('<script type="module" src="/app.js">');
+    const html = await page.text();
+    expect(html).toContain('<script type="module" src="/app.js">');
+    expect(html).toContain('data-view="safety"'); // AC-12
     for (const f of ["/app.js", "/style.css"]) expect((await fetch(base + f)).status).toBe(200);
     expect((await fetch(base + "/../package.json")).status).toBe(404);
     const { body } = await get("/api/info");

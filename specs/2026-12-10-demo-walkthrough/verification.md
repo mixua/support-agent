@@ -29,6 +29,7 @@
 | 8 | T1 | `web.test.ts` › *AC-8* | PASS |
 | 9 | T1, T2 | `web.test.ts` › *AC-9* (4xx cases, Host/Origin, no HTML sinks in `app.js`, token not exposed) | PASS |
 | 10 | T1 | `web.test.ts` › *Priya* (no packet fields in the chat response) | PASS |
+| 12 | T2, T4 | `web.test.ts` › *AC-1* (tab present); review of each claim against `adapters/orders.ts`, `l0/grounding.ts`, `l0/agent.ts`, `l1/`, `l2/investigate.ts`, eval cases | PASS |
 | 11 | T4 | review: `docs/walkthrough.md` (0:00–4:45), `README.md` | PASS |
 
 ## Accepted gaps

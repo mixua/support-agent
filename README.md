@@ -16,9 +16,9 @@ Needs Node ≥ 22 and pnpm. No API key needed: without one the demo uses an offl
 cd app && pnpm install && pnpm web      # → open http://localhost:3000
 ```
 
-Four views: **customer chat** (L0 answers with sources, order status, password reset; L1 handover;
+Five views: **customer chat** (L0 answers with sources, order status, password reset; L1 handover;
 L2 escalation), **frontline queue** (L1 tickets with summary and steps tried), **specialist** (the L2
-case package) and **evaluation** (accuracy, routing, escalation, cost per request). The video script
+case package), **safety** (guardrails and when a person steps in) and **evaluation** (accuracy, routing, escalation, cost per request). The video script
 is [`docs/walkthrough.md`](docs/walkthrough.md).
 
 With a real model: `OPENROUTER_API_KEY=… pnpm web` (default `anthropic/claude-haiku-4.5`, override
