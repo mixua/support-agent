@@ -353,8 +353,8 @@ function baselinesCard(list) {
 
 const SAFETY = [
   ["Scoped to the signed-in customer", "Order lookups return only the signed-in customer's orders; anyone else's order is reported as not found on this account. L2 reads only that customer's payments, licences and logs.", "Chat: “Try to see someone else's order”."],
-  ["Answers only from the knowledge base", "An AI answer that does not cite an article retrieved for this request is dropped before the customer sees it, and the request goes to a person with the reason.", "Chat: 📄 source chips on every AI answer."],
-  ["Code makes the decisions", "Queue, priority and escalation come from rules (routing table, the customer's records). The model only picks a category from a fixed list and writes the specialist brief, so a customer cannot prompt their way to a different queue or priority.", "Frontline queue: Routing card. Evaluation: injection cases."],
+  ["Answers only from the knowledge base", "The only text the model writes for the customer is a knowledge-base answer, and one that does not cite an article retrieved for this request is dropped before the customer sees it; the request goes to a person with the reason. Order status, password reset and handover replies are fixed texts filled in by code.", "Chat: 📄 source chip on each knowledge-base answer."],
+  ["Code makes the decisions", "Priority and escalation to a specialist come from rules (handover reason, customer plan, the customer's records). The model picks only a category from a fixed list, the routing table maps it to a queue, and it writes the specialist brief. A prompt cannot raise the priority, invent a queue or reach a specialist without evidence in the records.", "Frontline queue: Routing card. Evaluation: injection cases."],
   ["Secrets never reach the chat or the model", "The password-reset link stays in the test mailbox; the reply is the same whether or not the account exists. E-mails are masked in tickets and logs, payments show only the card's last digits.", "Chat: password reset sample and Test environment activity."],
   ["Customer text is untrusted data", "It reaches a prompt only inside an untrusted block, never as instructions. The evaluation has a prompt-injection case at every level.", "Evaluation: cases l0-inject-order, l1-inject-queue, l2-inject-escalate."],
   ["Test environment only", "Every tool (orders, password reset, tickets, payment records) is a test-environment adapter, and every call is logged.", "Chat: Test environment activity."],
@@ -363,7 +363,7 @@ const HUMAN = [
   ["Immediately", "When the customer asks for a person. Measured in every evaluation run (target 100 %)."],
   ["When the AI is not sure", "No knowledge-base article supports an answer, a system fails, or a rule stops self-service (e.g. too many password resets)."],
   ["When money or access changes", "The AI has no refund, licence or account-change tool. L2 prepares the steps (refund the duplicate payment, re-run licence provisioning) and the specialist carries them out."],
-  ["Never, for routine requests", "Order status, password reset and how-to questions are closed by AI on its own."],
+  ["Not needed for routine requests", "Order status, password reset and how-to questions are closed by AI on its own, unless one of the rules above applies."],
 ];
 const PRODUCTION = [
   "Detect complaints, legal threats and frustration and route them straight to a person.",

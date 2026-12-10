@@ -29,7 +29,7 @@ pnpm web                  # → http://localhost:3000
 | 1:15–1:45 | Chat | Click **Step 2 · Charged twice, licence not active**. Point at the purple L2 pill and the ticket chip. | "Then she says she was charged twice and her licence isn't active, and asks for a person. AI does not guess. It hands over, frontline classifies the request and routes it, and because her own payment and licence records show a real problem, the case goes straight to the payment specialists. She gets one reference and won't have to repeat herself." |
 | 1:45–2:10 | **2 · Frontline queue** | Open the ticket. Scroll through *Summary*, *Routing*, *Steps already tried*, *Conversation*, *Ticket history*. | "This is what a frontline agent sees: a summary, the queue and priority chosen by rules, why it was handed over, every step already tried and the conversation. The banner says it has already moved to a specialist." |
 | 2:10–2:50 | **3 · Specialist** | Show the green *Complete case package* banner, then *What the records show*, *Already ruled out*, *Timeline*, *Suggested next steps*. Hover a ref chip to show the evidence excerpt. | "The specialist gets a case they can act on: two payments for one order, a licence that timed out, a timeline down to the second, causes already ruled out, each backed by a record. The first step is clear: refund the duplicate payment. No question goes back to the customer." |
-| 2:50–3:35 | **4 · Safety**, then chat | Open the tab and point at the three blocks. Back in the chat, click **Try to see someone else's order** and show the "not found on this account" chip. | "Who controls what the AI can say? First, it can't reveal what it can't reach: tools only see the signed-in customer's data, so another customer's order simply doesn't exist for it. Every answer must cite our knowledge base, and queue, priority and escalation are decided by rules, not by the model, so no prompt can talk its way into a different queue. A person steps in when the customer asks, when the AI has no sourced answer, and for anything touching money or access: the AI prepares the refund, a specialist approves and executes it." |
+| 2:50–3:35 | **4 · Safety**, then chat | Open the tab and point at the three blocks. Back in the chat, click **Try to see someone else's order** (signs in as Jane Carter and asks for another customer's order) and show the "not found on this account" chip. | "Who controls what the AI can say? First, it can't reveal what it can't reach: tools only see the signed-in customer's data, so another customer's order simply doesn't exist for it. The only text the AI writes for customers is a knowledge-base answer, and it must cite a source. Priority and escalation are decided by rules, not by the model, so no prompt can raise its priority or jump to a specialist. A person steps in when the customer asks, when the AI has no sourced answer, and for anything touching money or access: the system prepares the refund steps, and a specialist carries them out." |
 | 3:35–4:35 | **5 · Evaluation** | If there is no report, click **Run evaluation (offline, free)**. Walk the tiles left to right, then *Limitations* and *Committed real-model baselines*. | "How do we know it works beyond one demo? A repeatable set of 38 test cases across all three levels. Requests reach the right queue, every customer who asks for a person gets one, false escalations stay under the target, and we see the share resolved without a person and the cost per request. The limitations are stated: 38 cases is a small sample, and the table below shows the same checks on a real model." |
 | 4:35–4:50 | Evaluation | Stay on the verdict banner. | "One command starts the demo, one command re-runs the evaluation, and every number here is reproducible." |
 
@@ -48,11 +48,14 @@ The **4 · Safety** tab (*How it stays safe*) lists these; every line matches wh
 - **Scoped to the signed-in customer.** Order lookups return only that customer's orders; any other
   order is "not found on this account" (`app/src/adapters/orders.ts`). L2 reads only that customer's
   payments, licences and logs (`app/src/adapters/records.ts`).
-- **Answers only from the knowledge base.** An answer that cites no article retrieved for the request is
-  dropped by the grounding gate and handed to a person with the reason (`app/src/l0/grounding.ts`).
-- **Code makes the decisions.** Queue and priority come from the routing table and rules; the model picks
-  only a category id from a fixed list. L2 escalation is decided by rules over the customer's records;
-  the model only writes the specialist brief (`app/src/l1/`, `app/src/l2/investigate.ts`).
+- **Answers only from the knowledge base.** The only customer-facing text the model writes is a KB answer;
+  one that cites no article retrieved for the request is dropped by the grounding gate and handed to a
+  person with the reason (`app/src/l0/grounding.ts`). Order status, reset and handover replies are fixed
+  templates filled in by code (`app/src/l0/replies.ts`).
+- **Code makes the decisions.** The model picks only a category id from a fixed list; the routing table
+  maps it to a queue and priority comes from rules (`priorityFor` in `app/src/l1/agent.ts`). L2 escalation
+  is decided by rules over the customer's records; the model only writes the specialist brief and
+  hypotheses (`app/src/l2/investigate.ts`).
 - **Secrets never reach the chat or the model.** The reset link stays in the test mailbox; the reply is
   the same whether or not the account exists; e-mails are masked, payments show only the card's last
   digits.
@@ -66,7 +69,8 @@ The **4 · Safety** tab (*How it stays safe*) lists these; every line matches wh
   self-service (e.g. the password-reset limit).
 - **When money or access changes:** the AI has no refund, licence or account tool. L2 prepares the steps
   (refund the duplicate payment, re-run licence provisioning) and the specialist carries them out.
-- **Routine requests** (order status, password reset, how-to questions) are closed by AI on its own.
+- **Routine requests** (order status, password reset, how-to questions) are closed by AI on its own,
+  unless one of the rules above applies.
 
 **Next for production (not in this demo):** route complaints, legal threats and visible frustration
 straight to a person; scan replies for personal data before sending; durable audit log and traces with
