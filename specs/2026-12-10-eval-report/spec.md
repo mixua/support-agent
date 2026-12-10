@@ -44,7 +44,7 @@ metric also counts clarifying questions ("please sign in") as resolved, which ov
 ## Edge cases
 - Offline provider reports $0 → cost shows `$0 (offline stand-in)`; the cost gate is skipped (baseline 0) → AC-3.
 - A metric with no cases in any set → `n/a` → AC-3.
-- Baselines recorded before AC-7 carry the old `resolvedWithoutHuman` key → ignored; the new metrics are compared once a new baseline is committed → AC-4.
+- Baselines recorded before AC-7 carry the old `resolvedWithoutHuman` key → ignored; the new metrics are compared once a new baseline is committed; until then the set's baseline check is shown as partial and the verdict does not claim "all baselines met" → AC-4.
 
 ## Non-functional
 - No extra model calls: a report run costs the same as the three per-set runs.
@@ -54,7 +54,8 @@ metric also counts clarifying questions ("please sign in") as resolved, which ov
 `totals {cases, requests, passed, costUsd, costPerRequestUsd, tokensIn, tokensOut}`,
 `metrics[] {key, label, n, of, rate, target, ok}`, `suites[] {caseSet, version, pipeline,
 promptVersion, cases, passed, rates, costPerRequestUsd, baseline, gates[]}`, `failures[] {suite, run,
-id, reasons[]}`, `definitions[]`, `limitations[]`, `ok`.
+id, reasons[]}`, `definitions[]`, `limitations[]`, `ok`, `verdict`. `suites[].baseline` carries
+`notCompared[]`: metrics the run has but the baseline lacks.
 
 ## Untrusted inputs
 Failure reasons quote reply text ("reply leaks …"); HTML escapes every string (AC-10). The report
