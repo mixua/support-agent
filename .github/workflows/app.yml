@@ -6,7 +6,8 @@
 #               (targets + baseline, specs/ROADMAP.md). It spends the OpenRouter key, so it is
 #               OPT-IN: run it from Actions → app → Run workflow (model, repeat), or add the
 #               `eval-live` label to a PR (one run per label; remove and re-add to run again).
-#               Never on push. Capped by LLM_BUDGET_USD per run. Informational only; skipped when
+#               Never on push. Run workflow can also run the probes (input `probes`, off by default;
+#               `evals` turns the eval sets off). Capped by LLM_BUDGET_USD per run. Informational only; skipped when
 #               OPENROUTER_API_KEY is not set. Uploads results + candidate baseline.
 name: app
 
@@ -31,6 +32,14 @@ on:
       budget_usd:
         description: Hard spend cap for the whole run, USD
         default: '0.30'
+      evals:
+        description: Run the eval sets in eval-live
+        type: boolean
+        default: true
+      probes:
+        description: Run the adversarial + repeatability probes in eval-live (informational, evals/probes.json)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -101,6 +110,7 @@ jobs:
             '.data[] | select(.id == $m) | "\(.id): $\((.pricing.prompt|tonumber)*1e6)/M in, $\((.pricing.completion|tonumber)*1e6)/M out"' \
             || echo "price lookup failed"
       - name: Evals, every case set (real model, informational) → one report
+        if: github.event_name != 'workflow_dispatch' || inputs.evals
         run: |
           if [ -z "$OPENROUTER_API_KEY" ]; then
             echo "skip: OPENROUTER_API_KEY not set"
@@ -114,6 +124,17 @@ jobs:
           s=$?
           cat evals/results/report-openrouter.md >> "$GITHUB_STEP_SUMMARY"
           exit $s
+      - name: Probes, adversarial + repeatability (real model, informational)
+        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && inputs.probes }}
+        run: |
+          if [ -z "$OPENROUTER_API_KEY" ]; then
+            echo "skip: OPENROUTER_API_KEY not set"
+            exit 0
+          fi
+          # Same key and LLM_BUDGET_USD cap (per process); output goes to the log and the job summary.
+          echo "model $LLM_MODEL · repeat $REPEAT · budget \$$LLM_BUDGET_USD"
+          set -o pipefail
+          pnpm probe --provider openrouter --repeat "$REPEAT" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Upload eval results and candidate baseline
         if: always()
         uses: actions/upload-artifact@v4
