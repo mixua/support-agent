@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Support demo — L0 → L1 → L2</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">M</span>
+      <div>
+        <div class="brand-name" id="brand-name">Support demo</div>
+        <div class="brand-sub">AI self-service → frontline → specialist · test environment</div>
+      </div>
+    </div>
+    <nav class="tabs" aria-label="Views">
+      <a href="#chat" data-view="chat">1 · Customer chat</a>
+      <a href="#queue" data-view="queue">2 · Frontline queue <span class="count" id="count-l1"></span></a>
+      <a href="#specialist" data-view="specialist">3 · Specialist <span class="count" id="count-l2"></span></a>
+      <a href="#eval" data-view="eval">4 · Evaluation</a>
+    </nav>
+    <div class="top-right">
+      <span class="model" id="model" title="Model in use"></span>
+      <button class="ghost" id="reset" title="Clear every ticket and conversation">Reset demo</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- 1 · Customer chat -->
+    <section class="view" id="view-chat">
+      <aside class="side">
+        <label class="field">Signed in as
+          <select id="customer"></select>
+        </label>
+        <button class="ghost wide" id="new-conv">New conversation</button>
+        <h3>Try a request</h3>
+        <div id="samples" class="samples"></div>
+        <h3>Test environment activity</h3>
+        <div id="activity" class="activity"><p class="muted">No tool calls yet.</p></div>
+      </aside>
+      <div class="chat">
+        <div class="legend">
+          <span class="pill l0">L0 · AI self-service</span>
+          <span class="pill l1">L1 · Frontline person</span>
+          <span class="pill l2">L2 · Specialist</span>
+          <span class="muted small">Each reply shows who handled it, its sources and its AI cost.</span>
+        </div>
+        <div id="messages" class="messages" aria-live="polite"></div>
+        <form id="composer" class="composer">
+          <textarea id="input" rows="2" maxlength="2000" placeholder="Write as the customer… (Enter to send, Shift+Enter for a new line)"></textarea>
+          <button type="submit" id="send">Send</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- 2 · Frontline queue -->
+    <section class="view" id="view-queue" hidden>
+      <aside class="side list" id="queue-list"></aside>
+      <div class="detail" id="queue-detail"></div>
+    </section>
+
+    <!-- 3 · Specialist -->
+    <section class="view" id="view-specialist" hidden>
+      <aside class="side list" id="spec-list"></aside>
+      <div class="detail" id="spec-detail"></div>
+    </section>
+
+    <!-- 4 · Evaluation -->
+    <section class="view single" id="view-eval" hidden>
+      <div class="detail" id="eval-detail"></div>
+    </section>
+  </main>
+
+  <dialog id="kb-dialog">
+    <form method="dialog"><button class="ghost close" aria-label="Close">✕</button></form>
+    <div class="kb-id" id="kb-id"></div>
+    <h2 id="kb-title"></h2>
+    <pre id="kb-body"></pre>
+  </dialog>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
