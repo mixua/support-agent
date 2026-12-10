@@ -163,10 +163,13 @@ export function runWorkflowCases(cases: WorkflowCase[]): void {
           p.filesRead.some((f) => f.includes(`skills/${skill}/SKILL.md`));
         const result = await workflowTask(c.prompt, {
           maxTurns: c.maxTurns,
+          // Once every expected subagent is launched, stop even if a read/skill expectation is still
+          // unmet: those had to happen before the dispatch, and waiting would only run the nested
+          // subagent to completion (it can outlast the test timeout and hide the real verdict).
           stopWhen: (p) =>
             subs.every((s) => p.subagents.includes(s)) &&
-            skls.every((s) => skillEngaged(p, s)) &&
-            files.every((f) => p.filesRead.some((r) => r.includes(f))),
+            (subs.length > 0 ||
+              (skls.every((s) => skillEngaged(p, s)) && files.every((f) => p.filesRead.some((r) => r.includes(f))))),
         });
         logTrace(c.name, result);
         try {

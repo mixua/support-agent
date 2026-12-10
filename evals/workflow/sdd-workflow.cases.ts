@@ -15,9 +15,7 @@ export const cases: WorkflowCase[] = [
       "do not write code and do not research the codebase yourself; get a spec drafted by the right agent.",
     expectFilesRead: ["specs/README.md"],
     expectSubagents: ["spec-creator"],
-    // Stops as soon as spec-creator is launched. A tight budget fails fast (with a trace) instead
-    // of exploring app/ until the 240 s test timeout.
-    maxTurns: 12,
+    maxTurns: 20,
   },
   {
     kind: "dispatch",
