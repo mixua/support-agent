@@ -1,22 +1,32 @@
 # app — support pipeline demo
 
-L0 AI self-service and L1 frontline routing for a fictional standards & publications portal, against
-a **test environment** (no real customers, orders, e-mail or ticket system). Specs:
-`specs/2026-12-10-foundation-l0/spec.md`, `specs/2026-12-10-l1-routing-handoff/spec.md`.
+L0 AI self-service, L1 frontline routing and L2 specialist escalation for a fictional standards &
+publications portal, against a **test environment** (no real customers, orders, payments, e-mail or
+ticket system). Specs: `specs/2026-12-10-foundation-l0/spec.md`,
+`specs/2026-12-10-l1-routing-handoff/spec.md`, `specs/2026-12-10-l2-specialist-context/spec.md`.
 
 A turn goes L0 → (if handed off) L1: one classification call picks a category from
 `fixtures/<domain>/routing.json`, code maps it to a queue and a priority, and the test-env ticket
 store opens one ticket per conversation with the L0 packet and the L1 packet (summary, category,
 queue, priority, every step tried). The customer gets a templated reply with the ticket reference.
 
+For a signed-in customer in a specialist-owned category (`routing.json → specialist`), L2 then reads
+that customer's own order, payment, licence and system-log records (`fixtures/<domain>/records.json`).
+Code rules look for anomalies (double charge, paid order without a licence). Only an anomaly
+escalates: the ticket moves to the specialist queue with an L2 packet that carries evidence with
+refs, a timeline, ruled-out causes, hypotheses, next steps, internal open questions and the AI cost
+so far. One model call writes a brief and may add hypotheses grounded in the evidence.
+`specialistPacketGaps()` checks the required fields.
+
 ```bash
 pnpm install
-pnpm demo                                  # scripted L0 + L1 scenarios, offline stand-in model (no key)
+pnpm demo                                  # scripted L0, L1 and L2 scenarios, offline stand-in model (no key)
 pnpm demo --interactive --as cust-001      # chat as Jane Carter (omit --as for anonymous)
-pnpm eval                                  # L0 eval set: accuracy, escalation, false escalations, cost → evals/results/
-pnpm eval --cases evals/cases/l1.v1.json   # L1 set: routing, human request → person, tickets complete
-pnpm eval --gate                           # + check targets (evals/targets.json) and the baseline (evals/baselines/)
-pnpm eval --write-baseline                 # record this run as the baseline for its provider/model
+pnpm eval                                  # every case set (L0, L1, L2) → one report: evals/results/report-<provider>.{md,json,html}
+pnpm eval --provider openrouter --repeat 2 # same on a real model (needs OPENROUTER_API_KEY)
+pnpm eval --cases evals/cases/l1.v1.json   # one set only, per-case console output
+pnpm eval --gate                           # + check targets (evals/targets.json) and the baselines (evals/baselines/)
+pnpm eval --write-baseline                 # record this run as the baseline of each set for its provider/model
 OPENROUTER_API_KEY=… pnpm demo             # same, on a real model (LLM_MODEL to override)
 pnpm test && pnpm typecheck                # hermetic, scripted fake model
 ```
@@ -29,9 +39,12 @@ pnpm test && pnpm typecheck                # hermetic, scripted fake model
 | `src/adapters/` | Test-env order system, identity provider (reset mailbox), audit log. |
 | `src/l0/` | Pipeline: pre-checks → KB retrieval → one model call → tool or grounding gate → reply or handoff. |
 | `src/l1/` | Frontline: classification call → routing table → queue + priority rules → L1 packet → ticket. |
-| `src/pipeline.ts` | `createSupport()` wiring L0 → L1 (`src/index.ts`). |
+| `src/l2/` | Specialist: investigation rules over records → findings, evidence, timeline, ruled out, next steps; brief call; `specialistPacketGaps`. |
+| `src/adapters/records.ts` | Test-env payments ledger, licences and system log (read-only, one customer at a time, audited). |
+| `src/pipeline.ts` | `createSupport()` wiring L0 → L1 → L2 (`src/index.ts`). |
 | `src/adapters/tickets.ts` | Test-env ticket queues (one open ticket per conversation, audited). |
-| `evals/` | Case sets `l0.v1.json` (L0 only) and `l1.v1.json` (L0 → L1), deterministic scorer, runner. |
+| `evals/` | Case sets `l0.v1.json` (L0 only), `l1.v1.json` (L0 → L1) and `l2.v1.json` (L0 → L1 → L2), deterministic scorer, runner, report (`report.ts`, JSON schema `eval-report.v1` for the web UI). "Resolved without a person" counts answers and completed actions only; a clarifying question ("please sign in") is reported on its own. |
 
 Test customers: `cust-001` Jane Carter (orders ORD-1001..1003), `cust-002` Omar Haddad (ORD-1004,
-enterprise), `cust-003` Lena Novak (ORD-1005).
+enterprise), `cust-003` Lena Novak (ORD-1005), `cust-004` Priya Shah (ORD-1006 charged twice and
+without a licence — the L2 scenario; ORD-1007 clean).

@@ -13,6 +13,20 @@ exist, each module gets its own `INSIGHTS.md` and this file keeps only cross-cut
 
 ## Recurring Errors & Fixes
 
+- 2026-12-10 (L2): any packet field built from customer text (e.g. the L2 timeline quoting the
+  customer) leaks into the *trusted* facts section of the next level's prompt unless that prompt
+  renders it as a placeholder. `app/src/l2/prompt.ts` replaces ref-less timeline entries; the
+  `l2.test.ts` › *AC-14* delimiter-count assert caught it. Check every new packet field the same way.
+- 2026-12-10 (L2 review): any rule that windows fixture data by wall time (`ordersInScope`, 90 days)
+  silently breaks the demo and the eval once the fixture dates age out; nothing fails, the case just
+  stops escalating. Anchor such windows to `domain.json → asOf` when no clock is injected
+  (`app/src/l2/agent.ts` › `scopeNow`).
+- 2026-12-10 (eval report): changing what an eval metric counts must change its key, not just its
+  formula. `Rates` in `app/evals/score.ts` is a zod object that strips unknown keys, so the old
+  `resolvedWithoutHuman` in committed baselines is silently dropped and the new `selfServed` /
+  `clarified` default to null (not compared) until a new baseline is committed. Keeping the old key
+  would have compared two definitions and made every live run "worse than baseline".
+
 ## Session Notes
 
 ## Open Questions

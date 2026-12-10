@@ -16,5 +16,11 @@
   { "id": "ORD-1005", "customerId": "cust-003", "placedAt": "2026-11-18", "updatedAt": "2026-11-26", "status": "delivered",
     "carrier": "FedEx", "trackingNumber": "771234567890",
     "items": [{ "sku": "MS-120-PRT", "title": "MS-120 Pressure Vessel Inspection Code, 9th ed. (print)", "format": "print", "qty": 1 }],
-    "total": 285.0 }
+    "total": 285.0 },
+  { "id": "ORD-1006", "customerId": "cust-004", "placedAt": "2026-12-09", "updatedAt": "2026-12-09", "status": "processing",
+    "items": [{ "sku": "MS-120-PDF", "title": "MS-120 Pressure Vessel Inspection Code, 9th ed. (PDF)", "format": "pdf", "qty": 1 }],
+    "total": 245.0 },
+  { "id": "ORD-1007", "customerId": "cust-004", "placedAt": "2026-11-02", "updatedAt": "2026-11-02", "status": "delivered",
+    "items": [{ "sku": "MS-305-PDF", "title": "MS-305 Pipeline Welding Practice, 4th ed. (PDF)", "format": "pdf", "qty": 1 }],
+    "total": 195.0 }
 ]

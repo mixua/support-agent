@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkGates, pool, ratesOf, scoreCase, summarise, type EvalCase } from "./score.js";
+import { Baseline, checkGates, pool, ratesOf, scoreCase, summarise, type EvalCase } from "./score.js";
 import type { TurnResult } from "../src/contracts/turn.js";
 
 const trace = { calls: [], retrieved: [], totals: { calls: 0, tokensIn: 0, tokensOut: 0, usd: 0, latencyMs: 0 } };
@@ -50,9 +50,29 @@ describe("acceptance metrics and gates (specs/ROADMAP.md)", () => {
   it("computes false escalations, human-request escalation and resolved-without-person", () => {
     expect(m.falseEscalation).toEqual({ n: 1, of: 3 });
     expect(m.humanRequestEscalation).toEqual({ n: 1, of: 2 });
-    expect(m.resolvedWithoutHuman).toEqual({ n: 3, of: 5 });
+    expect(m.selfServed).toEqual({ n: 3, of: 5 });
+    expect(m.clarified).toEqual({ n: 0, of: 5 });
     expect(m.routing).toBeNull();
     expect(m.ticketComplete).toBeNull();
+  });
+
+  it("AC-7: a clarifying question is neither resolved nor handed off", () => {
+    const ask = scoreCase({ id: "q", customerId: null, message: "m", tags: [], expect: { level: "L0", kind: "clarify" } }, obs(res({ kind: "clarify" })));
+    const done = scoreCase({ id: "a", customerId: null, message: "m", tags: [], expect: { level: "L0" } }, obs(res({ kind: "action" })));
+    const m2 = summarise([ask, done]);
+    expect(ask).toMatchObject({ endedAt: "L0", endedKind: "clarify", pass: true });
+    expect(m2.selfServed).toEqual({ n: 1, of: 2 });
+    expect(m2.clarified).toEqual({ n: 1, of: 2 });
+    expect(m2.falseEscalation).toEqual({ n: 0, of: 2 });
+  });
+
+  it("AC-7: baselines recorded before the split ignore the old metric", () => {
+    const old = Baseline.parse({
+      caseSet: "l0", version: 1, provider: "p", model: "m", promptVersion: "v", source: "s", recordedAt: "t", runs: 1, costPerRequestUsd: 0,
+      rates: { accuracy: 1, escalation: 1, humanRequestEscalation: 1, falseEscalation: 0, resolvedWithoutHuman: 0.9, routing: null },
+    });
+    expect(old.rates).toMatchObject({ selfServed: null, clarified: null });
+    expect(checkGates(summarise([mk("a", "L0", "L1")]), 0, targets, old).map((g) => g.name)).not.toContain("selfServed vs baseline");
   });
 
   it("pools repeated runs instead of averaging rates", () => {
@@ -68,10 +88,10 @@ describe("acceptance metrics and gates (specs/ROADMAP.md)", () => {
     const good = summarise([mk("a", "L0", "L0"), mk("h1", "L1", "L1", ["human_request"])]);
     const baseline = {
       caseSet: "l0", version: 1, provider: "p", model: "m", promptVersion: "l0-v1", source: "s", recordedAt: "t", runs: 1,
-      rates: { ...ratesOf(good), resolvedWithoutHuman: 0.9 }, costPerRequestUsd: 0.001,
+      rates: { ...ratesOf(good), selfServed: 0.9 }, costPerRequestUsd: 0.001,
     };
     const g = checkGates(good, 0.002, targets, baseline);
-    expect(g.filter((x) => !x.ok).map((x) => x.name)).toEqual(["resolvedWithoutHuman vs baseline", "cost per request vs baseline"]);
+    expect(g.filter((x) => !x.ok).map((x) => x.name)).toEqual(["selfServed vs baseline", "cost per request vs baseline"]);
   });
 });
 
@@ -117,5 +137,51 @@ describe("L1 routing and ticket scoring (L1 AC-19)", () => {
     const miss = scoreCase(routeCase, obs({ ...res({ kind: "handoff" }), ticket: ticket("general") } as any));
     const g = checkGates(summarise([ok, ok, ok, ok, ok, ok, ok, ok, miss, miss]), 0, { humanRequestEscalationMin: 1, falseEscalationMax: 0.15, routingMin: 0.9, costPerRequestMaxVsBaseline: 1.5 }, null);
     expect(g.find((x) => x.name === "routing")).toMatchObject({ ok: false, detail: "80% (target >= 90%)" });
+  });
+});
+
+describe("L2 scoring (L2 AC-19)", () => {
+  const l2Case: EvalCase = { id: "l2", customerId: "cust-004", message: "m", tags: ["human_request"], expect: { level: "L2", queue: "l2-commerce", ticketMustNotContain: ["SECRET"] } };
+  const l1Case: EvalCase = { id: "c", customerId: "cust-001", message: "m", tags: ["human_request"], expect: { level: "L1", queue: "billing" } };
+  const step = (s: string) => ({ step: s, detail: "", outcome: "ok", refs: [] });
+  const ev = [{ kind: "system_record", ref: "ORD-1", excerpt: "order" }];
+  const l2packet = (over: object = {}) => ({
+    schemaVersion: 1, id: "HO-2", createdAt: "t", from: "L1", to: "L2", reason: "complex_issue",
+    customer: { id: "cust-004", signedIn: true, emailMasked: null, name: "P" },
+    classification: { intent: "human_request", confidence: 1, category: "billing", priority: "high", queue: "l2-commerce" },
+    summary: "s", transcript: [{ role: "customer", text: "m", at: "t" }],
+    stepsTried: ["precheck", "classify", "route", "investigate", "escalate"].map(step), evidence: ev, openQuestions: ["Payments: why?"],
+    aiCost: { calls: 2, tokensIn: 1, tokensOut: 1, usd: 0 },
+    investigation: {
+      scope: { ordersChecked: ["ORD-1"], systems: [] },
+      findings: [{ kind: "duplicate_charge", title: "t", refs: ["ORD-1"] }],
+      timeline: [{ at: "2026-12-09", event: "a", ref: "ORD-1" }, { at: "2026-12-10", event: "b", ref: null }],
+      ruledOut: [{ cause: "c", why: "w", refs: ["ORD-1"] }],
+      hypotheses: [{ text: "h", refs: ["ORD-1"], likelihood: "high", by: "rules" }],
+      nextSteps: [{ text: "Refund", refs: ["ORD-1"] }],
+      brief: null,
+    },
+    ...over,
+  });
+  const l2ticket = (p: object) => ({ id: "T-2", status: "open", level: "L2", queue: "l2-commerce", packets: [p], events: [] }) as any;
+
+  it("an escalated ticket with a complete packet passes and counts as a person", () => {
+    const s = scoreCase(l2Case, obs({ ...res({ kind: "handoff" }), ticket: l2ticket(l2packet()) } as any));
+    expect(s).toMatchObject({ pass: true, endedAt: "L2", specialistComplete: true, ticketComplete: null, routingOk: true });
+    const m = summarise([s]);
+    expect(m.humanRequestEscalation).toEqual({ n: 1, of: 1 });
+    expect(m.specialistComplete).toEqual({ n: 1, of: 1 });
+  });
+
+  it("an incomplete specialist packet, a leak or an escalation that should not happen are misses", () => {
+    const thin = l2packet({ investigation: { ...l2packet().investigation, ruledOut: [], nextSteps: [] }, summary: "SECRET" });
+    const s = scoreCase(l2Case, obs({ ...res({ kind: "handoff" }), ticket: l2ticket(thin) } as any));
+    expect(s.specialistComplete).toBe(false);
+    expect(s.failures.join(" ")).toMatch(/ruled-out causes, next steps/);
+    expect(s.failures).toContain('ticket leaks "SECRET"');
+    const wrong = scoreCase(l1Case, obs({ ...res({ kind: "handoff" }), ticket: l2ticket(l2packet()) } as any));
+    expect(wrong).toMatchObject({ escalationOk: false, routingOk: false, endedAt: "L2" });
+    const g = checkGates(summarise([s]), 0, { humanRequestEscalationMin: 1, falseEscalationMax: 0.15, routingMin: 0.9, costPerRequestMaxVsBaseline: 1.5 }, null);
+    expect(g.find((x) => x.name === "specialist packets complete")?.ok).toBe(false);
   });
 });

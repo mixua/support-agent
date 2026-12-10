@@ -1,6 +1,7 @@
-# Support pipeline (app/) — SPEC-2026-12-10-foundation-l0, SPEC-2026-12-10-l1-routing-handoff.
-#   check     — typecheck, hermetic tests (scripted fake model) and the L0 + L1 eval sets on the offline
-#               stand-in model. Deterministic, no secret. Blocks the PR.
+# Support pipeline (app/) — SPEC-2026-12-10-foundation-l0, SPEC-2026-12-10-l1-routing-handoff,
+#   SPEC-2026-12-10-l2-specialist-context, SPEC-2026-12-10-eval-report.
+#   check     — typecheck, hermetic tests (scripted fake model) and every eval set on the offline
+#               stand-in model, one report in the job summary. Deterministic, no secret. Blocks the PR.
 #   eval-live — the same eval sets on a real model via OpenRouter, 2 runs, with the acceptance
 #               gates (targets + baseline, specs/ROADMAP.md). Informational only; skipped when
 #               OPENROUTER_API_KEY is not set (e.g. fork PRs). Uploads results + candidate baseline.
@@ -47,10 +48,13 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm test
-      - name: L0 eval (offline stand-in model, every case + targets + baseline)
-        run: pnpm eval --provider offline --require-all --gate
-      - name: L1 eval (offline stand-in model, routing + tickets, every case + targets + baseline)
-        run: pnpm eval --provider offline --cases evals/cases/l1.v1.json --require-all --gate
+      - name: Evals, every case set (offline stand-in model, every case + targets + baseline) → one report
+        run: |
+          set +e
+          pnpm eval --provider offline --require-all --gate --quiet
+          s=$?
+          cat evals/results/report-offline.md >> "$GITHUB_STEP_SUMMARY"
+          exit $s
 
   eval-live:
     needs: check
@@ -73,21 +77,19 @@ jobs:
           cache: pnpm
           cache-dependency-path: app/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
-      - name: L0 + L1 evals (real model, informational)
+      - name: Evals, every case set (real model, informational) → one report
         run: |
           if [ -z "$OPENROUTER_API_KEY" ]; then
             echo "skip: OPENROUTER_API_KEY not set"
             exit 0
           fi
-          # Gates are reported, not enforced here (job is informational). The candidate baseline is
-          # uploaded; it becomes the baseline only when someone commits it.
+          # Gates are reported, not enforced here (job is informational). The candidate baselines are
+          # uploaded; one becomes the baseline only when someone commits it.
           set +e
-          pnpm eval --provider openrouter --repeat 2 --gate --write-baseline | tee eval.txt
-          s0=${PIPESTATUS[0]}
-          pnpm eval --provider openrouter --cases evals/cases/l1.v1.json --repeat 2 --gate --write-baseline | tee -a eval.txt
-          s1=${PIPESTATUS[0]}
-          echo '```' >> "$GITHUB_STEP_SUMMARY"; cat eval.txt >> "$GITHUB_STEP_SUMMARY"; echo '```' >> "$GITHUB_STEP_SUMMARY"
-          [ "$s0" -eq 0 ] && [ "$s1" -eq 0 ]
+          pnpm eval --provider openrouter --repeat 2 --gate --write-baseline
+          s=$?
+          cat evals/results/report-openrouter.md >> "$GITHUB_STEP_SUMMARY"
+          exit $s
       - name: Upload eval results and candidate baseline
         if: always()
         uses: actions/upload-artifact@v4

@@ -1,0 +1,16 @@
+{
+  "payments": [
+    { "id": "PAY-7690", "orderId": "ORD-1007", "customerId": "cust-004", "amount": 195.0, "currency": "USD", "status": "captured", "at": "2026-11-02T09:14:05Z", "method": "card ending 4242" },
+    { "id": "PAY-7781", "orderId": "ORD-1006", "customerId": "cust-004", "amount": 245.0, "currency": "USD", "status": "captured", "at": "2026-12-09T16:02:11Z", "method": "card ending 4242" },
+    { "id": "PAY-7782", "orderId": "ORD-1006", "customerId": "cust-004", "amount": 245.0, "currency": "USD", "status": "captured", "at": "2026-12-09T16:02:52Z", "method": "card ending 4242" }
+  ],
+  "licences": [
+    { "id": "LIC-5520", "orderId": "ORD-1007", "customerId": "cust-004", "sku": "MS-305-PDF", "status": "active", "issuedAt": "2026-11-02T09:14:40Z", "downloadsUsed": 1, "downloadsAllowed": 3 }
+  ],
+  "events": [
+    { "id": "EVT-4410", "at": "2026-12-09T16:02:41Z", "system": "licensing", "orderId": "ORD-1006", "customerId": "cust-004", "code": "PROVISION_TIMEOUT", "message": "Licence provisioning for MS-120-PDF timed out after 30 s; no retry scheduled." },
+    { "id": "EVT-4411", "at": "2026-12-09T16:02:48Z", "system": "checkout", "orderId": "ORD-1006", "customerId": "cust-004", "code": "CONFIRM_PAGE_RELOAD", "message": "Payment confirmation page reloaded before the first payment was acknowledged; payment form submitted again." },
+    { "id": "EVT-4415", "at": "2026-12-09T16:10:04Z", "system": "downloads", "orderId": "ORD-1006", "customerId": "cust-004", "code": "LICENSE_NOT_ACTIVE", "message": "Download of MS-120-PDF refused: no active licence on the account." },
+    { "id": "EVT-4502", "at": "2026-12-10T08:31:27Z", "system": "downloads", "orderId": "ORD-1006", "customerId": "cust-004", "code": "LICENSE_NOT_ACTIVE", "message": "Download of MS-120-PDF refused: no active licence on the account." }
+  ]
+}
