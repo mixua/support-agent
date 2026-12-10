@@ -1,0 +1,7 @@
+{
+  "fallback": "help",
+  "categories": [
+    { "id": "shop", "label": "Shop", "queue": "shop-desk", "queueLabel": "Shop desk", "description": "Orders and returns.", "offlineHints": ["order", "return"] },
+    { "id": "help", "label": "Help", "queue": "help-desk", "queueLabel": "Help desk", "description": "Anything else.", "offlineHints": [] }
+  ]
+}

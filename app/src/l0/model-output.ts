@@ -23,10 +23,4 @@ export const ToolArgs = {
 export type ToolName = keyof typeof ToolArgs;
 export const isAllowedTool = (n: string): n is ToolName => Object.hasOwn(ToolArgs, n);
 
-/** Pulls the first JSON object out of a completion (models sometimes wrap it in prose/fences). */
-export function extractJson(text: string): unknown {
-  const start = text.indexOf("{");
-  const end = text.lastIndexOf("}");
-  if (start < 0 || end <= start) throw new Error("no JSON object in model output");
-  return JSON.parse(text.slice(start, end + 1));
-}
+export { extractJson } from "../llm/text.js";

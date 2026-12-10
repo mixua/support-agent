@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { HandoffPacket, Intent } from "./handoff.js";
+import { Ticket } from "./ticket.js";
 
 export const ModelCallRecord = z.object({
   provider: z.string(),
@@ -10,6 +11,8 @@ export const ModelCallRecord = z.object({
   usd: z.number().nonnegative().nullable(),
   latencyMs: z.number().nonnegative(),
   droppedCitations: z.array(z.string()),
+  /** Other items the call dropped: budget truncation, rejected categories (L1). */
+  dropped: z.array(z.string()).optional(),
   error: z.string().optional(),
 });
 export type ModelCallRecord = z.infer<typeof ModelCallRecord>;
@@ -46,3 +49,7 @@ export const TurnResult = z.object({
   trace: Trace,
 });
 export type TurnResult = z.infer<typeof TurnResult>;
+
+/** Result of one pipeline turn (L0 → L1): the L0 turn plus the conversation's ticket when handed over. */
+export const SupportTurn = TurnResult.extend({ ticket: Ticket.optional() });
+export type SupportTurn = z.infer<typeof SupportTurn>;

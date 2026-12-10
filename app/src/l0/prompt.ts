@@ -6,10 +6,9 @@ export const PROMPT_VERSION = "l0-v1";
 export const INPUT_TOKEN_BUDGET = 6000;
 const MIN_MESSAGE_CHARS = 2000;
 
-/** AC-18: customer text can never close or open our delimiters. */
-export function neutralise(text: string): string {
-  return text.replace(/<\s*\/?\s*(customer_message|kb_article|history)\b[^>]*>/gi, "[removed tag]");
-}
+import { neutralise } from "../llm/text.js";
+/** AC-18: kept as a re-export; the rule lives in llm/text.ts, shared with L1. */
+export { neutralise };
 
 export function buildSystemPrompt(domainName: string, supportHours: string): string {
   return [

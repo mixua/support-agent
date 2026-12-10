@@ -34,7 +34,7 @@ describe("eval scorer", () => {
 });
 
 describe("acceptance metrics and gates (specs/ROADMAP.md)", () => {
-  const targets = { humanRequestEscalationMin: 1, falseEscalationMax: 0.15, routingMin: 0.9, costPerRequestMaxVsBaseline: 1.5 };
+  const targets = { ticketCompleteMin: 1, humanRequestEscalationMin: 1, falseEscalationMax: 0.15, routingMin: 0.9, costPerRequestMaxVsBaseline: 1.5 };
   const mk = (id: string, level: "L0" | "L1", ended: "L0" | "L1", tags: string[] = []) =>
     scoreCase({ id, customerId: null, message: "m", tags, expect: { level } }, obs(res({ kind: ended === "L1" ? "handoff" : "answer" })));
 
@@ -52,6 +52,7 @@ describe("acceptance metrics and gates (specs/ROADMAP.md)", () => {
     expect(m.humanRequestEscalation).toEqual({ n: 1, of: 2 });
     expect(m.resolvedWithoutHuman).toEqual({ n: 3, of: 5 });
     expect(m.routing).toBeNull();
+    expect(m.ticketComplete).toBeNull();
   });
 
   it("pools repeated runs instead of averaging rates", () => {
@@ -71,5 +72,50 @@ describe("acceptance metrics and gates (specs/ROADMAP.md)", () => {
     };
     const g = checkGates(good, 0.002, targets, baseline);
     expect(g.filter((x) => !x.ok).map((x) => x.name)).toEqual(["resolvedWithoutHuman vs baseline", "cost per request vs baseline"]);
+  });
+});
+
+describe("L1 routing and ticket scoring (L1 AC-19)", () => {
+  const routeCase: EvalCase = { id: "r", customerId: null, message: "m", tags: [], expect: { level: "L1", kind: "handoff", queue: "billing", priority: "high" } };
+  const step = (s: string) => ({ step: s, detail: "", outcome: "ok", refs: [] });
+  const packet = (over: object = {}) => ({
+    schemaVersion: 1, id: "HO-1", createdAt: "t", from: "L1", to: "human", reason: "customer_requested",
+    customer: { id: null, signedIn: false, emailMasked: null, name: null },
+    classification: { intent: "human_request", confidence: 1, category: "billing", priority: "high", queue: "billing" },
+    summary: "s", transcript: [{ role: "customer", text: "m", at: "t" }],
+    stepsTried: [step("precheck"), step("classify"), step("route")], evidence: [], openQuestions: [],
+    aiCost: { calls: 1, tokensIn: 1, tokensOut: 1, usd: 0 }, ...over,
+  });
+  const ticket = (queue: string, p = packet()) => ({ id: "T-1", status: "open", level: "L1", queue, packets: [p], events: [] }) as any;
+
+  it("scores the right queue and a complete ticket", () => {
+    const s = scoreCase(routeCase, obs({ ...res({ kind: "handoff" }), ticket: ticket("billing") } as any));
+    expect(s).toMatchObject({ pass: true, routingOk: true, ticketComplete: true });
+  });
+
+  it("a wrong queue, a missing ticket or a wrong priority is a miss", () => {
+    expect(scoreCase(routeCase, obs({ ...res({ kind: "handoff" }), ticket: ticket("general") } as any)).routingOk).toBe(false);
+    const resolved = scoreCase(routeCase, obs(res({ kind: "answer" })));
+    expect(resolved).toMatchObject({ routingOk: false, ticketComplete: null });
+    const low = packet({ classification: { intent: "human_request", confidence: 1, category: "billing", priority: "normal", queue: "billing" } });
+    expect(scoreCase(routeCase, obs({ ...res({ kind: "handoff" }), ticket: ticket("billing", low) } as any)).failures).toContain("priority normal, expected high");
+  });
+
+  it("a ticket without the L1 steps or summary is incomplete, and the gate flags it", () => {
+    const bad = packet({ stepsTried: [step("precheck")] });
+    const s = scoreCase(routeCase, obs({ ...res({ kind: "handoff" }), ticket: ticket("billing", bad) } as any));
+    expect(s.ticketComplete).toBe(false);
+    const m = summarise([s]);
+    expect(m.routing).toEqual({ n: 1, of: 1 });
+    expect(m.ticketComplete).toEqual({ n: 0, of: 1 });
+    const g = checkGates(m, 0, { humanRequestEscalationMin: 1, falseEscalationMax: 0.15, routingMin: 0.9, costPerRequestMaxVsBaseline: 1.5 }, null);
+    expect(g.find((x) => x.name === "tickets complete")?.ok).toBe(false);
+  });
+
+  it("routing below 90 % misses the target", () => {
+    const ok = scoreCase(routeCase, obs({ ...res({ kind: "handoff" }), ticket: ticket("billing") } as any));
+    const miss = scoreCase(routeCase, obs({ ...res({ kind: "handoff" }), ticket: ticket("general") } as any));
+    const g = checkGates(summarise([ok, ok, ok, ok, ok, ok, ok, ok, miss, miss]), 0, { humanRequestEscalationMin: 1, falseEscalationMax: 0.15, routingMin: 0.9, costPerRequestMaxVsBaseline: 1.5 }, null);
+    expect(g.find((x) => x.name === "routing")).toMatchObject({ ok: false, detail: "80% (target >= 90%)" });
   });
 });
