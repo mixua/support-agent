@@ -7,7 +7,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
-import { createSupport, specialistPacketGaps, type SupportTurn } from "../index.js";
+import { createSupport, specialistPacket, specialistPacketGaps, type SupportTurn } from "../index.js";
 import type { TranscriptTurn } from "../contracts/index.js";
 import type { Ticket } from "../contracts/ticket.js";
 import type { LLMProvider } from "../llm/provider.js";
@@ -92,8 +92,12 @@ export function createDemoApp(opts: DemoAppOptions = {}) {
     };
   }
 
+  /** The packet that put the ticket where it is: the latest L1 → L2 packet on an escalated ticket.
+   *  A later follow-up appends an L1 packet, which must not lower the priority or change the reason. */
+  const currentPacket = (t: Ticket) => (t.level === "L2" ? specialistPacket(t) : undefined) ?? t.packets.at(-1)!;
+
   function ticketSummary(t: Ticket) {
-    const p = t.packets.at(-1)!;
+    const p = currentPacket(t);
     return {
       id: t.id,
       level: t.level,
@@ -116,7 +120,7 @@ export function createDemoApp(opts: DemoAppOptions = {}) {
       ...ticketSummary(t),
       ticket: t,
       specialistGaps: l2 ? specialistPacketGaps(l2) : null,
-      categoryLabel: env.domain.routing.categories.find((c) => c.id === t.packets.at(-1)!.classification.category)?.label ?? null,
+      categoryLabel: env.domain.routing.categories.find((c) => c.id === currentPacket(t).classification.category)?.label ?? null,
     };
   }
 

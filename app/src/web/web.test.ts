@@ -88,6 +88,13 @@ describe("web demo", () => {
     expect(l2.investigation.timeline.length).toBeGreaterThan(3);
     // The history the pipeline saw came from the server: both customer turns are in the transcript.
     expect(l2.transcript.filter((x: { role: string }) => x.role === "customer").length).toBe(2);
+
+    // A follow-up on the escalated ticket appends an L1 packet; the queue still shows the L2 priority and reason.
+    const before = list.body.tickets.find((x: { id: string }) => x.id === t.ticket.id);
+    await chat("priya", "cust-004", "Hello?");
+    const after = (await get(`/api/tickets/${t.ticket.id}`)).body;
+    expect(after.ticket.packets.length).toBeGreaterThan(d.ticket.packets.length);
+    expect(after).toMatchObject({ level: "L2", priority: before.priority, reason: before.reason, summary: before.summary });
   });
 
   it("AC-4: an L1 handover appears in the frontline queue", async () => {

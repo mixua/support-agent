@@ -78,6 +78,7 @@ function renderSamples() {
   clear($("samples"), [...groups].map(([g, items]) => h("div", { class: "sample-group" },
     h("div", { class: "sample-title" }, g),
     items.map((s) => h("button", { class: "sample", title: s.text, onclick: () => {
+      if (state.sending) return; // a reply is pending: switching customer now would drop it into a new conversation
       if (s.customerId !== state.customerId) setCustomer(s.customerId);
       void send(s.text);
     } }, s.label)))));
@@ -113,7 +114,7 @@ async function send(text) {
   const message = text.trim();
   if (!message || state.sending) return;
   state.sending = true;
-  $("send").disabled = true;
+  $("send").disabled = $("customer").disabled = $("new-conv").disabled = true;
   bubble("customer", message);
   const pending = bubble("assistant", "…");
   pending.classList.add("pending");
@@ -126,7 +127,7 @@ async function send(text) {
     bubble("assistant", `Error: ${err.message}`).classList.add("error");
   } finally {
     state.sending = false;
-    $("send").disabled = false;
+    $("send").disabled = $("customer").disabled = $("new-conv").disabled = false;
     void refreshActivity();
     void refreshTickets();
   }
@@ -202,6 +203,8 @@ function costLine(c) {
   return `${c.calls} AI call(s) · ${c.tokensIn}/${c.tokensOut} tokens · ${usd(c.usd, state.info.provider === "offline")}`;
 }
 
+const queueName = (q) => state.info.queues.find((x) => x.queue === q)?.label ?? q;
+
 function frontlineDetail(d) {
   const t = d.ticket;
   // The packet the frontline person works from: the latest one L1 wrote for a person.
@@ -215,7 +218,7 @@ function frontlineDetail(d) {
     h("div", { class: "grid2" },
       section("Summary for the agent", h("p", { class: "summary" }, p.summary)),
       section("Routing", kv([
-        ["Queue", d.queueLabel],
+        ["Queue", k.queue && k.queue !== t.queue ? `${queueName(k.queue)} at L1 (now ${d.queueLabel})` : d.queueLabel],
         ["Category", d.categoryLabel ?? k.category],
         ["Priority", k.priority === d.priority ? k.priority : `${k.priority} at L1 (now ${d.priority})`],
         ["Why handed over", REASON[p.reason] ?? p.reason],
@@ -285,7 +288,7 @@ async function renderEval(data) {
       state.evalIndex = Math.max(0, data.reports.findIndex((x) => x.report.provider === "offline")); // show the run just made (AC-7)
       await renderEval(data);
     }
-    catch (err) { e.target.textContent = `Failed: ${err.message}`; }
+    catch (err) { e.target.textContent = `Failed: ${err.message} · try again`; e.target.disabled = false; }
   } }, "Run evaluation (offline, free)");
   const realBaselines = data.baselines.filter((b) => b.provider !== "offline");
   if (!data.reports.length)
