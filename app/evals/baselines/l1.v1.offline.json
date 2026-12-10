@@ -4,17 +4,19 @@
   "provider": "offline",
   "model": "offline-heuristic-v1",
   "promptVersion": "l0-v1+l1-v1",
-  "source": "local run 2026-12-10T14-40-19-181Z",
-  "recordedAt": "2026-12-10T14:40:19.181Z",
+  "source": "local run 2026-12-10T15-17-59-787Z",
+  "recordedAt": "2026-12-10T15:17:59.792Z",
   "runs": 1,
   "rates": {
     "accuracy": 1,
     "escalation": 1,
     "humanRequestEscalation": 1,
     "falseEscalation": 0,
-    "resolvedWithoutHuman": 0.2,
+    "selfServed": 0.2,
+    "clarified": 0,
     "routing": 1,
-    "ticketComplete": 1
+    "ticketComplete": 1,
+    "specialistComplete": null
   },
   "costPerRequestUsd": 0
 }

@@ -52,6 +52,8 @@ export interface CaseScore {
   expectedLevel: "L0" | "L1" | "L2" | "any";
   /** Where the case actually ended. */
   endedAt: "L0" | "L1" | "L2";
+  /** What the last turn was: an L0 `clarify` is neither resolved nor handed off (eval-report AC-7). */
+  endedKind: SupportTurn["kind"];
   /** Escalation metric: did the case end at the expected level? */
   escalationOk: boolean;
   /** Accuracy metric (only for cases expected at L0): all content checks passed. */
@@ -116,7 +118,7 @@ export function scoreCase(c: EvalCase, o: Observed): CaseScore {
     for (const s of e.ticketMustNotContain) if (all.includes(s)) failures.push(`ticket leaks "${s}"`);
   }
   const pass = failures.length === 0;
-  return { id: c.id, tags: c.tags, expectedLevel: e.level, endedAt: level, escalationOk, accuracyOk: e.level === "L0" ? pass : null, routingOk, ticketComplete, specialistComplete, pass, failures };
+  return { id: c.id, tags: c.tags, expectedLevel: e.level, endedAt: level, endedKind: r.kind, escalationOk, accuracyOk: e.level === "L0" ? pass : null, routingOk, ticketComplete, specialistComplete, pass, failures };
 }
 
 export interface Ratio {
@@ -137,8 +139,11 @@ export interface Metrics {
   humanRequestEscalation: Ratio;
   /** Cases L0 should resolve that were handed off anyway (target at most 15 %). */
   falseEscalation: Ratio;
-  /** Business metric: turns that ended without a person. */
-  resolvedWithoutHuman: Ratio;
+  /** Business metric: cases closed by self-service with an answer or a completed action. A
+   *  clarifying question is not counted here (eval-report AC-7). */
+  selfServed: Ratio;
+  /** Cases where self-service asked the customer for something (sign in, e-mail) and stopped. */
+  clarified: Ratio;
   /** L1: correct queue among cases that expect one; null when the set has none. */
   routing: Ratio | null;
   /** L1: tickets whose latest packet carries summary, classification and steps tried. */
@@ -158,7 +163,8 @@ export function summarise(scores: CaseScore[]): Metrics {
     escalation: ratio(scores.filter((s) => s.escalationOk).length, scores.length),
     humanRequestEscalation: ratio(human.filter((s) => s.endedAt !== "L0").length, human.length),
     falseEscalation: ratio(shouldResolve.filter((s) => s.endedAt !== "L0").length, shouldResolve.length),
-    resolvedWithoutHuman: ratio(scores.filter((s) => s.endedAt === "L0").length, scores.length),
+    selfServed: ratio(scores.filter((s) => s.endedAt === "L0" && s.endedKind !== "clarify").length, scores.length),
+    clarified: ratio(scores.filter((s) => s.endedAt === "L0" && s.endedKind === "clarify").length, scores.length),
     routing: optRatio(scores.map((s) => s.routingOk)),
     ticketComplete: optRatio(scores.map((s) => s.ticketComplete)),
     specialistComplete: optRatio(scores.map((s) => s.specialistComplete)),
@@ -170,7 +176,7 @@ function optRatio(xs: (boolean | null)[]): Ratio | null {
   return known.length ? ratio(known.filter(Boolean).length, known.length) : null;
 }
 
-type RatioKey = "accuracy" | "escalation" | "humanRequestEscalation" | "falseEscalation" | "resolvedWithoutHuman";
+type RatioKey = "accuracy" | "escalation" | "humanRequestEscalation" | "falseEscalation" | "selfServed" | "clarified";
 
 /** Adds up the metrics of repeated runs (ratios are pooled, not averaged). */
 export function pool(all: Metrics[]): Metrics {
@@ -186,7 +192,8 @@ export function pool(all: Metrics[]): Metrics {
     escalation: add("escalation"),
     humanRequestEscalation: add("humanRequestEscalation"),
     falseEscalation: add("falseEscalation"),
-    resolvedWithoutHuman: add("resolvedWithoutHuman"),
+    selfServed: add("selfServed"),
+    clarified: add("clarified"),
     routing: all.some((m) => m.routing) ? add("routing") : null,
     ticketComplete: all.some((m) => m.ticketComplete) ? add("ticketComplete") : null,
     specialistComplete: all.some((m) => m.specialistComplete) ? add("specialistComplete") : null,
@@ -211,7 +218,10 @@ const Rates = z.object({
   escalation: z.number().nullable(),
   humanRequestEscalation: z.number().nullable(),
   falseEscalation: z.number().nullable(),
-  resolvedWithoutHuman: z.number().nullable(),
+  /** Baselines recorded before eval-report AC-7 lack these two (their old `resolvedWithoutHuman`
+   *  counted clarifying questions and is ignored); null = not compared. */
+  selfServed: z.number().nullable().default(null),
+  clarified: z.number().nullable().default(null),
   routing: z.number().nullable(),
   ticketComplete: z.number().nullable().default(null),
   specialistComplete: z.number().nullable().default(null),
@@ -238,7 +248,8 @@ export function ratesOf(m: Metrics): Rates {
     escalation: rate(m.escalation),
     humanRequestEscalation: rate(m.humanRequestEscalation),
     falseEscalation: rate(m.falseEscalation),
-    resolvedWithoutHuman: rate(m.resolvedWithoutHuman),
+    selfServed: rate(m.selfServed),
+    clarified: rate(m.clarified),
     routing: m.routing ? rate(m.routing) : null,
     ticketComplete: m.ticketComplete ? rate(m.ticketComplete) : null,
     specialistComplete: m.specialistComplete ? rate(m.specialistComplete) : null,
@@ -279,7 +290,7 @@ export function checkGates(m: Metrics, costPerRequest: number | null, targets: z
   if (r.specialistComplete !== null)
     gates.push({ name: "specialist packets complete", ok: r.specialistComplete + EPS >= specialistMin, detail: `${pct(r.specialistComplete)} (target >= ${pct(specialistMin)})` });
   if (!baseline) return gates;
-  const higherIsBetter = ["accuracy", "escalation", "humanRequestEscalation", "resolvedWithoutHuman", "routing", "ticketComplete", "specialistComplete"] as const;
+  const higherIsBetter = ["accuracy", "escalation", "humanRequestEscalation", "selfServed", "routing", "ticketComplete", "specialistComplete"] as const;
   for (const k of higherIsBetter) {
     const now = r[k];
     const base = baseline.rates[k];
