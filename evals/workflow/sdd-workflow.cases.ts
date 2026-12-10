@@ -12,10 +12,12 @@ export const cases: WorkflowCase[] = [
     name: "a new feature request reads the spec process and dispatches spec-creator",
     prompt:
       "I want to start step 2 of the roadmap, L1 routing and handoff. Follow this repo's planning process: " +
-      "do not write code, get a spec drafted by the right agent.",
+      "do not write code and do not research the codebase yourself; get a spec drafted by the right agent.",
     expectFilesRead: ["specs/README.md"],
     expectSubagents: ["spec-creator"],
-    maxTurns: 20,
+    // Stops as soon as spec-creator is launched. A tight budget fails fast (with a trace) instead
+    // of exploring app/ until the 240 s test timeout.
+    maxTurns: 12,
   },
   {
     kind: "dispatch",
