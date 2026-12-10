@@ -1,6 +1,7 @@
-import { createL0 } from "../index.js";
+import { createL0, createSupport } from "../index.js";
 import { ScriptedProvider } from "../llm/scripted.js";
 import type { LLMRequest } from "../llm/provider.js";
+import type { Domain } from "../domain/load.js";
 
 export const FIXED_NOW = new Date("2026-12-10T12:00:00Z");
 
@@ -19,3 +20,19 @@ export const answer = (text: string, citations: string[], intent = "kb_question"
 export const tool = (name: string, args: Record<string, unknown>, intent = name) => ({
   intent, answer: null, citations: [], tool: { name, args }, confidence: 0.8,
 });
+
+/** Fresh L0 → L1 pipeline; `l0` scripts the L0 turn, `l1` the classification call. */
+export function setupSupport(
+  l0: (req: LLMRequest) => string | object | Error,
+  l1: (req: LLMRequest) => string | object | Error,
+  domain?: Domain,
+) {
+  let now = FIXED_NOW.getTime();
+  const clock = () => new Date(now);
+  const llm = new ScriptedProvider((req) => (req.context.task === "l1_classify" ? l1(req) : l0(req)));
+  const env = createSupport({ llm, clock, domain });
+  return { ...env, llm, advance: (ms: number) => (now += ms) };
+}
+
+export const classified = (category: string, summary = "Customer needs help.", confidence = 0.8) => ({ category, summary, confidence });
+export const noAnswer = (intent = "kb_question") => ({ intent, answer: null, citations: [], tool: null, confidence: 0.3 });

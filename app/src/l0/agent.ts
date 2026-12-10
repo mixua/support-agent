@@ -112,6 +112,7 @@ export class L0Agent {
         promptVersion: PROMPT_VERSION,
         maxTokens: 500,
         context: {
+          task: "l0_turn",
           message: input.message,
           signedIn: !!customer,
           articles: hits.filter((h) => prompt.suppliedIds.includes(h.article.id)).map((h) => h.article),

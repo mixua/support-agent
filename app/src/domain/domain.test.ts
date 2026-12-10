@@ -20,6 +20,15 @@ describe("domain fixtures", () => {
     expect(d.kb.map((a) => a.id)).toEqual(["kb-001"]);
   });
 
+  it("loads the routing table and refuses a fallback that is not a category (L1 AC-18)", () => {
+    expect(loadDomain("standards-portal").routing.categories.map((c) => c.id)).toContain("billing");
+    expect(loadDomain(tiny).routing.fallback).toBe("help");
+    const dir = mkdtempSync(join(tmpdir(), "dom-"));
+    cpSync(tiny, dir, { recursive: true });
+    writeFileSync(join(dir, "routing.json"), JSON.stringify({ fallback: "nope", categories: [{ id: "a", label: "A", description: "a", queue: "q", queueLabel: "Q" }] }));
+    expect(() => loadDomain(dir)).toThrow(/fallback/);
+  });
+
   it("rejects duplicate KB ids", () => {
     const dir = mkdtempSync(join(tmpdir(), "dom-"));
     cpSync(tiny, dir, { recursive: true });

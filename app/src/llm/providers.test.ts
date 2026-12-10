@@ -43,4 +43,17 @@ describe("LLM providers", () => {
     expect(JSON.parse(res.text)).toMatchObject({ intent: "password_reset", tool: { name: "password_reset", args: { email: "a@b.com" } } });
     expect(res.usd).toBe(0);
   });
+
+  it("offline stand-in classifies with the routing table's keyword hints (L1 AC-17)", async () => {
+    const categories = [
+      { id: "billing", offlineHints: ["invoice", "vat"] },
+      { id: "technical", offlineHints: ["error", "viewer"] },
+      { id: "general", offlineHints: [] },
+    ];
+    const ask = async (text: string) =>
+      JSON.parse((await new OfflineProvider().complete({ ...req, context: { task: "l1_classify", message: text, customerTexts: [text], categories, fallback: "general" } })).text);
+    expect(await ask("Remove VAT from my invoice")).toMatchObject({ category: "billing" });
+    expect(await ask("The viewer shows an error")).toMatchObject({ category: "technical" });
+    expect(await ask("I want a person")).toMatchObject({ category: "general" });
+  });
 });

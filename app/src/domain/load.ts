@@ -41,12 +41,35 @@ export const DomainInfo = z.object({
   supportHours: z.string(),
 });
 
+/** L1 routing table (SPEC-2026-12-10-l1-routing-handoff): category → queue. Trusted fixture data. */
+export const RoutingCategory = z.object({
+  id: z.string().regex(/^[a-z][a-z0-9_-]*$/),
+  label: z.string().min(1),
+  /** Sent to the classification model as trusted data. */
+  description: z.string().min(1),
+  queue: z.string().min(1),
+  queueLabel: z.string().min(1),
+  /** Keyword hints for the offline stand-in model only. */
+  offlineHints: z.array(z.string()).default([]),
+});
+export type RoutingCategory = z.infer<typeof RoutingCategory>;
+
+export const RoutingTable = z
+  .object({ fallback: z.string(), categories: z.array(RoutingCategory).min(1) })
+  .superRefine((t, ctx) => {
+    const ids = t.categories.map((c) => c.id);
+    if (new Set(ids).size !== ids.length) ctx.addIssue({ code: "custom", message: "duplicate category id" });
+    if (!ids.includes(t.fallback)) ctx.addIssue({ code: "custom", message: `fallback "${t.fallback}" is not a category` });
+  });
+export type RoutingTable = z.infer<typeof RoutingTable>;
+
 export interface Domain {
   folder: string;
   info: z.infer<typeof DomainInfo>;
   kb: KbArticle[];
   customers: Customer[];
   orders: Order[];
+  routing: RoutingTable;
 }
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -95,9 +118,10 @@ export function loadDomain(name: string = process.env.DOMAIN ?? DEFAULT_DOMAIN):
   const info = readJson(join(folder, "domain.json"), DomainInfo);
   const customers = readJson(join(folder, "customers.json"), z.array(Customer));
   const orders = readJson(join(folder, "orders.json"), z.array(Order));
+  const routing = readJson(join(folder, "routing.json"), RoutingTable);
   const custIds = new Set(customers.map((c) => c.id));
   for (const o of orders) {
     if (!custIds.has(o.customerId)) throw new Error(`Order ${o.id} references unknown customer ${o.customerId}`);
   }
-  return { folder, info, kb, customers, orders };
+  return { folder, info, kb, customers, orders, routing };
 }

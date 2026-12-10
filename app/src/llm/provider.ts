@@ -2,10 +2,22 @@ import type { KbArticle } from "../domain/load.js";
 
 /** Structured view of the turn, for providers that do not read prose (offline stand-in). */
 export interface TurnContext {
+  task?: "l0_turn";
   message: string;
   signedIn: boolean;
   articles: Pick<KbArticle, "id" | "title" | "body">[];
   retrievalScores: Record<string, number>;
+}
+
+/** Structured view of an L1 classification request (offline stand-in). */
+export interface ClassifyContext {
+  task: "l1_classify";
+  /** The customer's latest message. */
+  message: string;
+  /** All customer turns of the conversation, oldest first. */
+  customerTexts: string[];
+  categories: { id: string; offlineHints: string[] }[];
+  fallback: string;
 }
 
 export interface LLMRequest {
@@ -13,7 +25,7 @@ export interface LLMRequest {
   user: string;
   promptVersion: string;
   maxTokens: number;
-  context: TurnContext;
+  context: TurnContext | ClassifyContext;
 }
 
 export interface LLMResponse {

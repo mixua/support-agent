@@ -1,0 +1,70 @@
+import type { HandoffPacket } from "../contracts/handoff.js";
+import { Ticket } from "../contracts/ticket.js";
+import type { AuditLog } from "./audit.js";
+import type { Clock, EnvironmentBound } from "./env.js";
+import { systemClock } from "./env.js";
+
+export interface OpenTicketInput {
+  /** Idempotency key: one open ticket per conversation (L1 AC-12). */
+  conversationId: string | null;
+  customerId: string | null;
+  queue: string;
+  /** Packets to attach, oldest first (L0 packet, then the L1 packet). */
+  packets: HandoffPacket[];
+  routedNote: string;
+}
+
+export interface TicketsAdapter extends EnvironmentBound {
+  openOrUpdate(input: OpenTicketInput): { ticket: Ticket; created: boolean };
+  get(id: string): Ticket | undefined;
+  inQueue(queue: string): Ticket[];
+}
+
+/** Test-environment ticket queues, in memory. Every call is audited (L1 AC-13). */
+export class TestEnvTickets implements TicketsAdapter {
+  readonly environment = "test" as const;
+  readonly name = "tickets(test)";
+  readonly tickets: Ticket[] = [];
+  private byConversation = new Map<string, string>();
+  private seq = 1000;
+
+  constructor(private audit: AuditLog, private clock: Clock = systemClock) {}
+
+  openOrUpdate(input: OpenTicketInput): { ticket: Ticket; created: boolean } {
+    const at = this.clock().toISOString();
+    const existingId = input.conversationId ? this.byConversation.get(input.conversationId) : undefined;
+    const existing = existingId ? this.get(existingId) : undefined;
+    if (existing && existing.status !== "resolved") {
+      // Same conversation handed off again: keep one ticket, append the new packets.
+      const known = new Set(existing.packets.map((p) => p.id));
+      existing.packets.push(...input.packets.filter((p) => !known.has(p.id)));
+      existing.events.push({ at, actor: "ai:L1", action: "note", note: `handed off again: ${input.routedNote}` });
+      Ticket.parse(existing);
+      this.audit.record({ tool: "ticket_update", args: { ticket: existing.id, queue: existing.queue }, outcome: "packet added", customerId: input.customerId });
+      return { ticket: existing, created: false };
+    }
+    const ticket = Ticket.parse({
+      id: `T-${++this.seq}`,
+      status: "open",
+      level: "L1",
+      queue: input.queue,
+      packets: input.packets,
+      events: [
+        { at, actor: "ai:L0", action: "opened" },
+        { at, actor: "ai:L1", action: "routed", note: input.routedNote },
+      ],
+    });
+    this.tickets.push(ticket);
+    if (input.conversationId) this.byConversation.set(input.conversationId, ticket.id);
+    this.audit.record({ tool: "ticket_open", args: { ticket: ticket.id, queue: ticket.queue }, outcome: "opened", customerId: input.customerId });
+    return { ticket, created: true };
+  }
+
+  get(id: string): Ticket | undefined {
+    return this.tickets.find((t) => t.id === id);
+  }
+
+  inQueue(queue: string): Ticket[] {
+    return this.tickets.filter((t) => t.queue === queue && t.status !== "resolved");
+  }
+}

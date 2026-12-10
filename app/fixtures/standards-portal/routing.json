@@ -1,0 +1,26 @@
+{
+  "fallback": "general",
+  "categories": [
+    { "id": "orders", "label": "Orders & delivery", "queue": "orders", "queueLabel": "Orders & Delivery team",
+      "description": "Order status, printed copies, shipping, delivery delays, damaged or missing parcels, order changes.",
+      "offlineHints": ["order", "orders", "parcel", "package", "shipping", "shipped", "delivery", "delivered", "late", "tracking", "courier", "printed", "print", "damaged", "ord"] },
+    { "id": "billing", "label": "Billing & payments", "queue": "billing", "queueLabel": "Billing team",
+      "description": "Invoices, receipts, payments, purchase orders, refunds, charges, prices, tax and VAT.",
+      "offlineHints": ["invoice", "invoices", "receipt", "payment", "pay", "paid", "charge", "charged", "refund", "price", "tax", "vat", "po", "purchase", "billing", "credit", "card"] },
+    { "id": "account", "label": "Account & sign-in", "queue": "account", "queueLabel": "Account & Access team",
+      "description": "Sign-in, passwords, account lockout, creating, merging or closing accounts, changing e-mail or company details.",
+      "offlineHints": ["password", "sign", "login", "log", "locked", "lockout", "account", "accounts", "email", "e-mail", "merge", "profile", "reset", "verify", "verification"] },
+    { "id": "licensing", "label": "Licensing & subscriptions", "queue": "licensing", "queueLabel": "Licensing team",
+      "description": "License terms, sharing documents, multi-site or network use, Enterprise seats, subscriptions and renewals.",
+      "offlineHints": ["license", "licence", "licensing", "share", "sharing", "seat", "seats", "subscription", "renewal", "renew", "enterprise", "site", "sites", "network", "colleague", "users"] },
+    { "id": "technical", "label": "Technical problems", "queue": "technical", "queueLabel": "Technical Support team",
+      "description": "Website errors, checkout or page errors, downloads that fail, the PDF viewer, locked or corrupt documents, devices.",
+      "offlineHints": ["error", "errors", "crash", "crashes", "bug", "broken", "viewer", "download", "downloads", "locked", "corrupt", "page", "website", "browser", "device", "502", "500", "404", "open", "opening", "loading"] },
+    { "id": "standards", "label": "Standards content", "queue": "standards", "queueLabel": "Standards Information specialists",
+      "description": "Questions about what a standard says, which edition applies, acceptance by inspectors or regulators, technical interpretation.",
+      "offlineHints": ["edition", "editions", "standard", "clause", "inspector", "inspectors", "regulator", "regulators", "accepted", "compliance", "interpretation", "applies", "requirement", "requirements", "code"] },
+    { "id": "general", "label": "General enquiry", "queue": "general", "queueLabel": "Customer Service team",
+      "description": "Anything else, or a request for a person with no topic given.",
+      "offlineHints": [] }
+  ]
+}

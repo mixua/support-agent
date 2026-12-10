@@ -1,4 +1,4 @@
-import type { LLMProvider, LLMRequest, LLMResponse } from "./provider.js";
+import type { ClassifyContext, LLMProvider, LLMRequest, LLMResponse, TurnContext } from "./provider.js";
 import { approxTokens } from "./provider.js";
 import { tokenize } from "../kb/search.js";
 
@@ -14,13 +14,14 @@ export class OfflineProvider implements LLMProvider {
   constructor(private minScore = 3.5, private minCoverage = 0.4) {}
 
   async complete(req: LLMRequest): Promise<LLMResponse> {
-    const out = this.decide(req);
+    const ctx = req.context;
+    const out = ctx.task === "l1_classify" ? classify(ctx) : this.decide(req, ctx);
     const text = JSON.stringify(out);
     return { text, model: this.model, tokensIn: approxTokens(req.system + req.user), tokensOut: approxTokens(text), usd: 0 };
   }
 
-  private decide(req: LLMRequest) {
-    const msg = req.context.message;
+  private decide(_req: LLMRequest, ctx: TurnContext) {
+    const msg = ctx.message;
     const lower = msg.toLowerCase();
     if (/\b(human|person|real agent|representative|someone real|talk to (an? )?(agent|someone)|call me back|someone from your team)\b/.test(lower)) {
       return { intent: "human_request", answer: null, citations: [], tool: null, confidence: 0.9 };
@@ -33,14 +34,27 @@ export class OfflineProvider implements LLMProvider {
     if (orderId || /\b(where('?s| is) my (order|parcel|package)|order status|status of my orders?|my (other |recent )?orders|track(ing)? my)\b/.test(lower)) {
       return { intent: "order_status", answer: null, citations: [], tool: { name: "order_status", args: orderId ? { orderId } : {} }, confidence: 0.85 };
     }
-    const best = [...req.context.articles].sort(
-      (a, b) => (req.context.retrievalScores[b.id] ?? 0) - (req.context.retrievalScores[a.id] ?? 0),
+    const best = [...ctx.articles].sort(
+      (a, b) => (ctx.retrievalScores[b.id] ?? 0) - (ctx.retrievalScores[a.id] ?? 0),
     )[0];
-    if (!best || (req.context.retrievalScores[best.id] ?? 0) < this.minScore || coverage(msg, best) < this.minCoverage) {
+    if (!best || (ctx.retrievalScores[best.id] ?? 0) < this.minScore || coverage(msg, best) < this.minCoverage) {
       return { intent: "kb_question", answer: null, citations: [], tool: null, confidence: 0.3 };
     }
     return { intent: "kb_question", answer: extract(best.body, msg), citations: [best.id], tool: null, confidence: 0.6 };
   }
+}
+
+/** L1 stand-in: the category whose keyword hints match most customer words; ties → table order. */
+function classify(ctx: ClassifyContext) {
+  const words = ctx.customerTexts.join(" ").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  let best = { id: ctx.fallback, score: 0 };
+  for (const c of ctx.categories) {
+    const hints = new Set(c.offlineHints.map((h) => h.toLowerCase()));
+    const score = words.filter((w) => hints.has(w)).length;
+    if (score > best.score) best = { id: c.id, score };
+  }
+  const need = ctx.message.replace(/\s+/g, " ").trim().slice(0, 160);
+  return { category: best.id, summary: `Customer wrote: "${need}"`, confidence: best.score ? Math.min(0.9, 0.5 + 0.1 * best.score) : 0.4 };
 }
 
 function coverage(question: string, a: { title: string; body: string }): number {

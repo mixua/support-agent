@@ -37,7 +37,7 @@ export const TranscriptTurn = z.object({
 export type TranscriptTurn = z.infer<typeof TranscriptTurn>;
 
 export const StepTried = z.object({
-  step: z.enum(["kb_search", "model_answer", "grounding_gate", "tool_call", "clarify", "precheck"]),
+  step: z.enum(["kb_search", "model_answer", "grounding_gate", "tool_call", "clarify", "precheck", "classify", "route"]),
   detail: z.string(),
   outcome: z.enum(["ok", "failed", "dropped", "skipped"]),
   refs: z.array(z.string()).default([]),
