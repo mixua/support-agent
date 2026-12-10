@@ -1,6 +1,5 @@
 import { z } from "zod";
-import type { TurnResult } from "../src/contracts/turn.js";
-import type { Ticket } from "../src/contracts/ticket.js";
+import type { SupportTurn } from "../src/contracts/turn.js";
 
 export const EvalCase = z.object({
   id: z.string(),
@@ -37,7 +36,7 @@ export const CaseSet = z.object({
 });
 
 export interface Observed {
-  result: TurnResult & { ticket?: Ticket };
+  result: SupportTurn;
   resetRecipients: string[];
   orderSystemCalls: number;
 }

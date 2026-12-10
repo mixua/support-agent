@@ -1,7 +1,7 @@
 import type { HandoffPacket, TranscriptTurn } from "../contracts/handoff.js";
 import type { RoutingTable } from "../domain/load.js";
 import { approxTokens } from "../llm/provider.js";
-import { neutralise } from "../l0/prompt.js";
+import { neutralise } from "../llm/text.js";
 
 export const L1_PROMPT_VERSION = "l1-v1";
 export const L1_INPUT_TOKEN_BUDGET = 3000;
@@ -30,6 +30,8 @@ export function buildL1SystemPrompt(domainName: string, routing: RoutingTable): 
 export interface BuiltL1Prompt {
   system: string;
   user: string;
+  /** What the budget removed, for the trace (AGENTS.md: dropped items are traceable). */
+  dropped: string[];
 }
 
 /** Facts L0 recorded (trusted: our own templates) + the customer's words (untrusted, delimited). */
@@ -37,9 +39,13 @@ export function buildL1Prompt(opts: { domainName: string; routing: RoutingTable;
   const system = buildL1SystemPrompt(opts.domainName, opts.routing);
   const p = opts.packet;
   const customerTurns = p.transcript.filter((t) => t.role === "customer");
-  const latest = customerTurns.at(-1)?.text ?? "";
-  let history: TranscriptTurn[] = p.transcript.slice(0, p.transcript.lastIndexOf(customerTurns.at(-1)!)).slice(-6);
-  let msg = neutralise(latest).slice(0, 6000);
+  const last = customerTurns.at(-1);
+  const latest = last?.text ?? "";
+  const earlier = last ? p.transcript.slice(0, p.transcript.lastIndexOf(last)) : [];
+  let history: TranscriptTurn[] = earlier.slice(-6);
+  const full = neutralise(latest);
+  let msg = full.slice(0, 6000);
+  let historyDropped = earlier.length - history.length;
   const facts = [
     `Handover reason: ${p.reason}`,
     `Intent detected by self-service: ${p.classification.intent}`,
@@ -56,10 +62,17 @@ export function buildL1Prompt(opts: { domainName: string; routing: RoutingTable;
       .join("\n\n");
   let user = render();
   while (approxTokens(system + user) > L1_INPUT_TOKEN_BUDGET) {
-    if (history.length) history = history.slice(1);
+    if (history.length) {
+      history = history.slice(1);
+      historyDropped++;
+    }
     else if (msg.length > MIN_MESSAGE_CHARS) msg = msg.slice(0, Math.max(MIN_MESSAGE_CHARS, msg.length - 1500));
     else break;
     user = render();
   }
-  return { system, user };
+  const dropped = [
+    historyDropped ? `history: ${historyDropped} older turn(s)` : "",
+    msg.length < full.length ? `customer message: ${full.length - msg.length} chars` : "",
+  ].filter(Boolean);
+  return { system, user, dropped };
 }

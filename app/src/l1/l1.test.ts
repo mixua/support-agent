@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { mkdtempSync, cpSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { HandoffPacket, Ticket } from "../contracts/index.js";
+import { HandoffPacket, SupportTurn, Ticket } from "../contracts/index.js";
+import { buildHandoff } from "../l0/handoff.js";
 import { loadDomain } from "../domain/load.js";
 import { AuditLog } from "../adapters/audit.js";
 import { TestEnvTickets } from "../adapters/tickets.js";
@@ -90,6 +91,28 @@ describe("L1 handover to a person", () => {
     }
   });
 
+  it("AC-7: tool_failure and out_of_scope handoffs also open a ticket (tool_failure → high priority)", async () => {
+    const env = setupSupport(() => tool("order_status", { orderId: "ORD-1002" }), () => classified("orders"));
+    env.orders.findForCustomer = () => { throw new Error("order system down"); };
+    const r = await env.pipeline.handle({ customerId: "cust-001", message: "Where is ORD-1002?" });
+    expect(r.handoff).toMatchObject({ reason: "tool_failure", to: "human", classification: { priority: "high", queue: "orders" } });
+    const l1 = setupSupport(() => noAnswer(), () => classified("general"));
+    const trace = { calls: [], retrieved: [], totals: { calls: 0, tokensIn: 0, tokensOut: 0, usd: 0, latencyMs: 0 } };
+    const packet = buildHandoff({ reason: "out_of_scope", intent: "other", confidence: 0.5, customer: null, transcript: [{ role: "customer", text: "cancel my contract", at: "t" }], stepsTried: [], evidence: [], trace, now: new Date() });
+    const out = await l1.l1.handle({ packet, conversationId: null });
+    expect(out.packet).toMatchObject({ reason: "out_of_scope", to: "human" });
+    expect(out.ticket.status).toBe("open");
+  });
+
+  it("failure contract: if L1 itself fails, the customer is still handed over with the L0 packet", async () => {
+    const env = setupSupport(() => noAnswer(), () => classified("billing"));
+    env.tickets.openOrUpdate = () => { throw new Error("store down"); };
+    const r = await env.pipeline.handle({ customerId: null, message: "help" });
+    expect(r.kind).toBe("handoff");
+    expect(r.handoff?.openQuestions.join(" ")).toMatch(/L1 failed: store down/);
+    expect(SupportTurn.safeParse(r).success).toBe(true);
+  });
+
   it("AC-8: keeps L0's intent; L1 adds category, priority and queue", async () => {
     const env = setupSupport(() => noAnswer("order_status"), () => classified("orders"));
     const r = await env.pipeline.handle({ customerId: "cust-001", message: "My parcel arrived damaged" });
@@ -152,6 +175,10 @@ describe("L1 ticket and packet", () => {
     expect(b.ticket!.events.at(-1)).toMatchObject({ action: "note", actor: "ai:L1" });
     const c = await env.pipeline.handle({ customerId: "cust-001", message: "Error 502 again", conversationId: "conv-2" });
     expect(c.ticket!.id).not.toBe(a.ticket!.id);
+    // The same conversation id from another customer never reaches Jane's ticket.
+    const d = await env.pipeline.handle({ customerId: "cust-003", message: "Error 502", conversationId: "conv-1" });
+    expect(d.ticket!.id).not.toBe(a.ticket!.id);
+    expect(a.ticket!.packets).toHaveLength(4);
   });
 
   it("AC-13: ticket calls are audited; a non-test ticket store is refused", async () => {
@@ -167,9 +194,28 @@ describe("L1 ticket and packet", () => {
     const env = setupSupport(() => noAnswer(), () => classified("general"));
     const r = await env.pipeline.handle({ customerId: null, message: "hmm" });
     expect(r.trace.calls.map((c) => c.promptVersion)).toEqual(["l0-v1", "l1-v1"]);
+    expect(r.trace.calls[1]).toMatchObject({ provider: "scripted", model: "scripted-fake" });
+    expect(r.trace.calls[1]!.latencyMs).toBeGreaterThanOrEqual(0);
+    expect(SupportTurn.safeParse(r).success).toBe(true);
     expect(r.trace.totals.calls).toBe(2);
     expect(r.trace.totals.tokensIn).toBe(r.trace.calls[0]!.tokensIn + r.trace.calls[1]!.tokensIn);
     expect(r.trace.totals.usd).toBeCloseTo(0.0002);
+  });
+
+  it("masks e-mails and card numbers from the customer's text in stored packets", async () => {
+    const env = setupSupport(() => noAnswer(), () => classified("billing"));
+    const r = await env.pipeline.handle({ customerId: null, message: "Card 4111 1111 1111 1111 was charged twice, mail me at bob.smith@corp.example" });
+    const stored = JSON.stringify(r.ticket);
+    expect(stored).not.toContain("4111 1111");
+    expect(stored).not.toContain("bob.smith@");
+    expect(stored).toContain("b***@corp.example");
+    expect(stored).toContain("[card number removed]");
+  });
+
+  it("an unknown category and budget truncation are recorded as dropped items", async () => {
+    const env = setupSupport(() => noAnswer(), () => classified("vip"));
+    const r = await env.pipeline.handle({ customerId: null, message: "x ".repeat(8000) });
+    expect(r.trace.calls[1]!.dropped).toEqual(expect.arrayContaining(["category: vip", expect.stringMatching(/^customer message: \d+ chars$/)]));
   });
 
   it("AC-18: another routing table is used without code changes", async () => {

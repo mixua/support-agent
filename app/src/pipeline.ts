@@ -1,14 +1,10 @@
-import type { Ticket } from "./contracts/ticket.js";
-import type { Trace, TurnResult } from "./contracts/turn.js";
+import type { SupportTurn, Trace } from "./contracts/turn.js";
 import type { L0Agent, TurnInput } from "./l0/agent.js";
 import type { L1Agent } from "./l1/agent.js";
 import type { Domain } from "./domain/load.js";
 import { handoverReply } from "./l1/replies.js";
 
-export interface SupportTurn extends TurnResult {
-  /** The conversation's ticket, when the turn was handed over (L1). */
-  ticket?: Ticket;
-}
+export type { SupportTurn };
 
 export interface SupportInput extends TurnInput {
   /** One ticket per conversation (L1 AC-12). Null → every handoff opens a new ticket. */
@@ -37,7 +33,15 @@ export class SupportPipeline {
   async handle(input: SupportInput): Promise<SupportTurn> {
     const turn = await this.l0.handle(input);
     if (turn.kind !== "handoff" || !turn.handoff) return turn;
-    const r = await this.l1.handle({ packet: turn.handoff, conversationId: input.conversationId ?? null });
+    let r: Awaited<ReturnType<L1Agent["handle"]>>;
+    try {
+      r = await this.l1.handle({ packet: turn.handoff, conversationId: input.conversationId ?? null });
+    } catch (err) {
+      // Failure contract: the customer is still handed over (L0 packet and reply stand); the
+      // failure is visible in the trace for the operator.
+      const note = `L1 failed: ${err instanceof Error ? err.message.slice(0, 160) : "error"}`;
+      return { ...turn, handoff: { ...turn.handoff, openQuestions: [...turn.handoff.openQuestions, note] } };
+    }
     const team = this.domain.routing.categories.find((c) => c.queue === r.ticket.queue)?.queueLabel ?? r.category.queueLabel;
     return {
       ...turn,

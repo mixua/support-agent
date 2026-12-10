@@ -10,7 +10,7 @@ import type { Customer, Domain, RoutingCategory } from "../domain/load.js";
 import type { LLMProvider } from "../llm/provider.js";
 import type { TicketsAdapter } from "../adapters/tickets.js";
 import { assertTestEnvironment, systemClock, type Clock } from "../adapters/env.js";
-import { extractJson } from "../l0/model-output.js";
+import { extractJson, redact } from "../llm/text.js";
 import { buildL1Prompt, L1_PROMPT_VERSION } from "./prompt.js";
 import { ClassifyOutput } from "./model-output.js";
 
@@ -52,6 +52,16 @@ const NEED_MAX = 300;
 const LOW_CONFIDENCE = 0.5;
 const clip = (s: string, n: number) => (s.length <= n ? s : s.slice(0, n - 1) + "…");
 
+/** E-mails and card-like numbers in the customer's free text are masked in stored packets. */
+export function redactPacket(p: HandoffPacket): HandoffPacket {
+  return {
+    ...p,
+    summary: redact(p.summary),
+    transcript: p.transcript.map((t) => ({ ...t, text: redact(t.text) })),
+    evidence: p.evidence.map((e) => ({ ...e, excerpt: redact(e.excerpt) })),
+  };
+}
+
 /** AC-4: priority from code rules only — never from the customer's words or the model. */
 export function priorityFor(reason: HandoffPacket["reason"], customer: Customer | null): Priority {
   if (reason === "policy_restricted" || reason === "tool_failure") return "high";
@@ -73,7 +83,7 @@ export class L1Agent {
   async handle(input: L1Input): Promise<L1Result> {
     const { domain, llm } = this.deps;
     const routing = domain.routing;
-    const l0 = input.packet;
+    const l0 = redactPacket(input.packet); // PII in free text is masked before it is stored
     const now = this.clock();
     const customer = l0.customer.id ? (domain.customers.find((c) => c.id === l0.customer.id) ?? null) : null;
     const byId = (id: string) => routing.categories.find((c) => c.id === id);
@@ -91,6 +101,7 @@ export class L1Agent {
       usd: null,
       latencyMs: 0,
       droppedCitations: [],
+      dropped: prompt.dropped,
     };
     const started = Date.now();
     let category = fallback;
@@ -115,7 +126,8 @@ export class L1Agent {
       const out = ClassifyOutput.parse(extractJson(res.text));
       const picked = byId(out.category.trim().toLowerCase()); // AC-2: only ids in the table
       if (!picked) {
-        call.error = `unknown category: ${out.category.slice(0, 40)}`;
+        call.error = "unknown category";
+        call.dropped = [...(call.dropped ?? []), `category: ${out.category.slice(0, 40)}`];
         steps.push({ step: "classify", detail: `model named a category not in the routing table; used ${fallback.id}`, outcome: "failed", refs: [] });
       } else {
         category = picked;

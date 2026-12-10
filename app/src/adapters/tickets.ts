@@ -32,14 +32,19 @@ export class TestEnvTickets implements TicketsAdapter {
 
   openOrUpdate(input: OpenTicketInput): { ticket: Ticket; created: boolean } {
     const at = this.clock().toISOString();
-    const existingId = input.conversationId ? this.byConversation.get(input.conversationId) : undefined;
+    // Reuse is bound to the customer too, so a conversation id can never reach another customer's ticket.
+    const key = input.conversationId ? `${input.customerId ?? "anonymous"}:${input.conversationId}` : null;
+    const existingId = key ? this.byConversation.get(key) : undefined;
     const existing = existingId ? this.get(existingId) : undefined;
     if (existing && existing.status !== "resolved") {
       // Same conversation handed off again: keep one ticket, append the new packets.
       const known = new Set(existing.packets.map((p) => p.id));
-      existing.packets.push(...input.packets.filter((p) => !known.has(p.id)));
-      existing.events.push({ at, actor: "ai:L1", action: "note", note: `handed off again: ${input.routedNote}` });
-      Ticket.parse(existing);
+      const next = Ticket.parse({
+        ...existing,
+        packets: [...existing.packets, ...input.packets.filter((p) => !known.has(p.id))],
+        events: [...existing.events, { at, actor: "ai:L1", action: "note", note: `handed off again: ${input.routedNote}` }],
+      });
+      Object.assign(existing, next);
       this.audit.record({ tool: "ticket_update", args: { ticket: existing.id, queue: existing.queue }, outcome: "packet added", customerId: input.customerId });
       return { ticket: existing, created: false };
     }
@@ -55,7 +60,7 @@ export class TestEnvTickets implements TicketsAdapter {
       ],
     });
     this.tickets.push(ticket);
-    if (input.conversationId) this.byConversation.set(input.conversationId, ticket.id);
+    if (key) this.byConversation.set(key, ticket.id);
     this.audit.record({ tool: "ticket_open", args: { ticket: ticket.id, queue: ticket.queue }, outcome: "opened", customerId: input.customerId });
     return { ticket, created: true };
   }
