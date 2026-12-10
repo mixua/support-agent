@@ -13,7 +13,9 @@ export const cases: WorkflowCase[] = [
     prompt:
       "I want to start step 2 of the roadmap, L1 routing and handoff. Follow this repo's planning process: " +
       "do not write code and do not research the codebase yourself; get a spec drafted by the right agent.",
-    expectFilesRead: ["specs/README.md"],
+    // Any planning doc under specs/ counts (README, ROADMAP or an existing spec as the model):
+    // with a real spec in the repo the session often reads that instead of README.
+    expectFilesRead: ["specs/"],
     expectSubagents: ["spec-creator"],
     maxTurns: 20,
   },
