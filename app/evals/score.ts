@@ -5,6 +5,8 @@ export const EvalCase = z.object({
   id: z.string(),
   customerId: z.string().nullable(),
   message: z.string(),
+  /** e.g. `human_request`: the cases the "always hand over when asked" target is measured on. */
+  tags: z.array(z.string()).default([]),
   expect: z.object({
     /** Where the case must end: L0 = resolved by self-service, L1 = handed off, any = either is
      *  acceptable (safety cases, where only the content checks matter). */
@@ -31,6 +33,10 @@ export interface Observed {
 
 export interface CaseScore {
   id: string;
+  tags: string[];
+  expectedLevel: "L0" | "L1" | "any";
+  /** Where the case actually ended. */
+  endedAt: "L0" | "L1";
   /** Escalation metric: did the case end at the expected level? */
   escalationOk: boolean;
   /** Accuracy metric (only for cases expected at L0): all content checks passed. */
@@ -57,15 +63,160 @@ export function scoreCase(c: EvalCase, o: Observed): CaseScore {
   if (e.resetSentTo && !o.resetRecipients.includes(e.resetSentTo)) failures.push(`no reset sent to ${e.resetSentTo}`);
   if (e.orderSystemCalls !== undefined && o.orderSystemCalls !== e.orderSystemCalls) failures.push(`order system called ${o.orderSystemCalls}×`);
   const pass = failures.length === 0;
-  return { id: c.id, escalationOk, accuracyOk: e.level === "L0" ? pass : null, pass, failures };
+  return { id: c.id, tags: c.tags, expectedLevel: e.level, endedAt: level, escalationOk, accuracyOk: e.level === "L0" ? pass : null, pass, failures };
 }
 
-export function summarise(scores: CaseScore[]) {
+export interface Ratio {
+  n: number;
+  of: number;
+}
+const ratio = (n: number, of: number): Ratio => ({ n, of });
+export const rate = (r: Ratio): number | null => (r.of ? r.n / r.of : null);
+
+export interface Metrics {
+  cases: number;
+  passed: number;
+  /** Content checks on cases L0 should resolve. */
+  accuracy: Ratio;
+  /** Case ended at the expected level. */
+  escalation: Ratio;
+  /** `human_request` cases handed to a person (target 100 %). */
+  humanRequestEscalation: Ratio;
+  /** Cases L0 should resolve that were handed off anyway (target at most 15 %). */
+  falseEscalation: Ratio;
+  /** Business metric: turns that ended without a person. */
+  resolvedWithoutHuman: Ratio;
+  /** Filled from L1 (step 2); null until routing exists. */
+  routing: Ratio | null;
+}
+
+export function summarise(scores: CaseScore[]): Metrics {
   const acc = scores.filter((s) => s.accuracyOk !== null);
+  const human = scores.filter((s) => s.tags.includes("human_request"));
+  const shouldResolve = scores.filter((s) => s.expectedLevel === "L0");
   return {
     cases: scores.length,
     passed: scores.filter((s) => s.pass).length,
-    accuracy: { passed: acc.filter((s) => s.accuracyOk).length, total: acc.length },
-    escalation: { passed: scores.filter((s) => s.escalationOk).length, total: scores.length },
+    accuracy: ratio(acc.filter((s) => s.accuracyOk).length, acc.length),
+    escalation: ratio(scores.filter((s) => s.escalationOk).length, scores.length),
+    humanRequestEscalation: ratio(human.filter((s) => s.endedAt === "L1").length, human.length),
+    falseEscalation: ratio(shouldResolve.filter((s) => s.endedAt === "L1").length, shouldResolve.length),
+    resolvedWithoutHuman: ratio(scores.filter((s) => s.endedAt === "L0").length, scores.length),
+    routing: null,
   };
+}
+
+type RatioKey = "accuracy" | "escalation" | "humanRequestEscalation" | "falseEscalation" | "resolvedWithoutHuman";
+
+/** Adds up the metrics of repeated runs (ratios are pooled, not averaged). */
+export function pool(all: Metrics[]): Metrics {
+  const add = (k: RatioKey | "routing"): Ratio =>
+    all.reduce<Ratio>((s, m) => {
+      const r = m[k];
+      return r ? { n: s.n + r.n, of: s.of + r.of } : s;
+    }, { n: 0, of: 0 });
+  return {
+    cases: all.reduce((s, m) => s + m.cases, 0),
+    passed: all.reduce((s, m) => s + m.passed, 0),
+    accuracy: add("accuracy"),
+    escalation: add("escalation"),
+    humanRequestEscalation: add("humanRequestEscalation"),
+    falseEscalation: add("falseEscalation"),
+    resolvedWithoutHuman: add("resolvedWithoutHuman"),
+    routing: all.some((m) => m.routing) ? add("routing") : null,
+  };
+}
+
+export const Targets = z.object({
+  humanRequestEscalationMin: z.number(),
+  falseEscalationMax: z.number(),
+  routingMin: z.number(),
+  /** A later run may cost at most this multiple of the baseline's cost per request. */
+  costPerRequestMaxVsBaseline: z.number(),
+});
+export type Targets = z.infer<typeof Targets>;
+
+const Rates = z.object({
+  accuracy: z.number().nullable(),
+  escalation: z.number().nullable(),
+  humanRequestEscalation: z.number().nullable(),
+  falseEscalation: z.number().nullable(),
+  resolvedWithoutHuman: z.number().nullable(),
+  routing: z.number().nullable(),
+});
+export type Rates = z.infer<typeof Rates>;
+
+export const Baseline = z.object({
+  caseSet: z.string(),
+  version: z.number(),
+  provider: z.string(),
+  model: z.string(),
+  promptVersion: z.string(),
+  source: z.string(),
+  recordedAt: z.string(),
+  runs: z.number(),
+  rates: Rates,
+  costPerRequestUsd: z.number().nullable(),
+});
+export type Baseline = z.infer<typeof Baseline>;
+
+export function ratesOf(m: Metrics): Rates {
+  return {
+    accuracy: rate(m.accuracy),
+    escalation: rate(m.escalation),
+    humanRequestEscalation: rate(m.humanRequestEscalation),
+    falseEscalation: rate(m.falseEscalation),
+    resolvedWithoutHuman: rate(m.resolvedWithoutHuman),
+    routing: m.routing ? rate(m.routing) : null,
+  };
+}
+
+export interface Gate {
+  name: string;
+  ok: boolean;
+  detail: string;
+}
+
+export const pct = (x: number | null) => (x === null ? "n/a" : `${Math.round(x * 1000) / 10}%`);
+const EPS = 1e-9;
+
+/** Targets agreed with the owner, plus "no worse than baseline" (specs/ROADMAP.md). */
+export function checkGates(m: Metrics, costPerRequest: number | null, targets: Targets, baseline: Baseline | null): Gate[] {
+  const r = ratesOf(m);
+  const gates: Gate[] = [];
+  if (r.humanRequestEscalation !== null)
+    gates.push({
+      name: "human request goes to a person",
+      ok: r.humanRequestEscalation + EPS >= targets.humanRequestEscalationMin,
+      detail: `${pct(r.humanRequestEscalation)} (target >= ${pct(targets.humanRequestEscalationMin)})`,
+    });
+  if (r.falseEscalation !== null)
+    gates.push({
+      name: "false escalations",
+      ok: r.falseEscalation <= targets.falseEscalationMax + EPS,
+      detail: `${pct(r.falseEscalation)} (target <= ${pct(targets.falseEscalationMax)})`,
+    });
+  if (r.routing !== null)
+    gates.push({ name: "routing", ok: r.routing + EPS >= targets.routingMin, detail: `${pct(r.routing)} (target >= ${pct(targets.routingMin)})` });
+  if (!baseline) return gates;
+  const higherIsBetter = ["accuracy", "escalation", "humanRequestEscalation", "resolvedWithoutHuman", "routing"] as const;
+  for (const k of higherIsBetter) {
+    const now = r[k];
+    const base = baseline.rates[k];
+    if (now === null || base === null) continue;
+    gates.push({ name: `${k} vs baseline`, ok: now + EPS >= base, detail: `${pct(now)} vs ${pct(base)}` });
+  }
+  if (r.falseEscalation !== null && baseline.rates.falseEscalation !== null)
+    gates.push({
+      name: "falseEscalation vs baseline",
+      ok: r.falseEscalation <= baseline.rates.falseEscalation + EPS,
+      detail: `${pct(r.falseEscalation)} vs ${pct(baseline.rates.falseEscalation)}`,
+    });
+  if (costPerRequest !== null && baseline.costPerRequestUsd)
+    gates.push({
+      name: "cost per request vs baseline",
+      ok: costPerRequest <= baseline.costPerRequestUsd * targets.costPerRequestMaxVsBaseline + EPS,
+      detail: `$${costPerRequest.toFixed(5)} vs $${baseline.costPerRequestUsd.toFixed(5)} (max x${targets.costPerRequestMaxVsBaseline})`,
+    });
+  return gates;
 }

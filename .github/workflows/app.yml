@@ -1,8 +1,9 @@
 # Support pipeline (app/) — SPEC-2026-12-10-foundation-l0.
 #   check     — typecheck, hermetic tests (scripted fake model) and the L0 eval set on the offline
 #               stand-in model. Deterministic, no secret. Blocks the PR.
-#   eval-live — the same eval set on a real model via OpenRouter, 2 runs. Informational only;
-#               skipped when OPENROUTER_API_KEY is not set (e.g. fork PRs).
+#   eval-live — the same eval set on a real model via OpenRouter, 2 runs, with the acceptance
+#               gates (targets + baseline, specs/ROADMAP.md). Informational only; skipped when
+#               OPENROUTER_API_KEY is not set (e.g. fork PRs). Uploads results + candidate baseline.
 name: app
 
 on:
@@ -46,8 +47,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm test
-      - name: L0 eval (offline stand-in model, must pass every case)
-        run: pnpm eval --provider offline --require-all
+      - name: L0 eval (offline stand-in model, every case + targets + baseline)
+        run: pnpm eval --provider offline --require-all --gate
 
   eval-live:
     needs: check
@@ -76,5 +77,19 @@ jobs:
             echo "skip: OPENROUTER_API_KEY not set"
             exit 0
           fi
-          pnpm eval --provider openrouter --repeat 2 | tee eval.txt
+          # Gates are reported, not enforced here (job is informational). The candidate baseline is
+          # uploaded; it becomes the baseline only when someone commits it.
+          set +e
+          pnpm eval --provider openrouter --repeat 2 --gate --write-baseline | tee eval.txt
+          status=${PIPESTATUS[0]}
           echo '```' >> "$GITHUB_STEP_SUMMARY"; cat eval.txt >> "$GITHUB_STEP_SUMMARY"; echo '```' >> "$GITHUB_STEP_SUMMARY"
+          exit $status
+      - name: Upload eval results and candidate baseline
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: l0-eval-live
+          path: |
+            app/evals/results/
+            app/evals/baselines/
+          if-no-files-found: ignore

@@ -1,0 +1,6 @@
+{
+  "humanRequestEscalationMin": 1.0,
+  "falseEscalationMax": 0.15,
+  "routingMin": 0.9,
+  "costPerRequestMaxVsBaseline": 1.5
+}

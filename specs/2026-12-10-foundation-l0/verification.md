@@ -1,10 +1,10 @@
 # Verification — Foundation + L0 AI self-service (SPEC-2026-12-10-foundation-l0)
 
 - **Verifier:** main session (single-agent run; `plan-verifier` not dispatched for this step).
-  2026-12-10: 24 ACs → 24 PASS; gaps accepted below.
+  2026-12-10: 26 ACs (incl. amend 1) → 26 PASS; gaps accepted below.
 - **Branch:** `claude/project-thread-qigzr4` · spec `faf616b` and plan `2da1a55` committed before
   code `b5fea50`.
-- **Tests:** `cd app && pnpm test` → 54 passed (8 files) · `pnpm typecheck` → pass.
+- **Tests:** `cd app && pnpm test` → 58 passed (8 files) · `pnpm typecheck` → pass.
 - **Evals:** case set `l0` v1, offline stand-in model: accuracy 10/10 · escalation 12/12 · all
   checks 12/12 · cost $0. Real model (`anthropic/claude-haiku-4.5`, CI `eval-live`, 2 runs):
   accuracy 9/10 · escalation 11/12 · cost $0.0269 for 24 turns (≈ $0.0011/turn, under the
@@ -45,6 +45,14 @@
 | 22 | T2 | `domain.test.ts` › *alternative domain*, *duplicate ids* | b5fea50 | PASS |
 | 23 | T8 | `score.test.ts`; `pnpm eval` output + `evals/results/*.json` | b5fea50 | PASS |
 | 24 | T9 | live check `pnpm demo` (above) | b5fea50 | PASS |
+| 25 | amend 1 | `score.test.ts` › *computes false escalations…*, *pools repeated runs*; `pnpm eval` output | amend 1 | PASS |
+| 26 | amend 1 | `score.test.ts` › *misses the targets*, *flags a regression against the baseline*; CI `app / check` (`--gate`) | amend 1 | PASS |
+
+- **Amend 1 (acceptance metrics):** offline run of v1 (14 cases): accuracy 9/9 · escalation 14/14 ·
+  human request → person 3/3 · false escalations 0/9 · resolved without a person 10/14 · all gates
+  ok. Offline baseline committed (`app/evals/baselines/l0.v1.offline.json`). The real-model
+  baseline is recorded from the first CI `eval-live` run of the 14-case set and committed
+  separately.
 
 ## Accepted gaps
 - **Real-model quality is measured on 12 cases only.** The offline stand-in passes 12/12 by

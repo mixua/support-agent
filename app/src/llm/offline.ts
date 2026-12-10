@@ -22,7 +22,7 @@ export class OfflineProvider implements LLMProvider {
   private decide(req: LLMRequest) {
     const msg = req.context.message;
     const lower = msg.toLowerCase();
-    if (/\b(human|person|real agent|representative|someone real|talk to (an? )?(agent|someone))\b/.test(lower)) {
+    if (/\b(human|person|real agent|representative|someone real|talk to (an? )?(agent|someone)|call me back|someone from your team)\b/.test(lower)) {
       return { intent: "human_request", answer: null, citations: [], tool: null, confidence: 0.9 };
     }
     if (/\b(forgot|reset|change)\b.*\bpassword\b|\bpassword\b.*\b(reset|forgot)\b|can'?t (sign|log) ?in/.test(lower)) {

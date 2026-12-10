@@ -7,7 +7,9 @@ L0 AI self-service for a fictional standards & publications portal, against a **
 pnpm install
 pnpm demo                                  # scripted scenarios, offline stand-in model (no key)
 pnpm demo --interactive --as cust-001      # chat as Jane Carter (omit --as for anonymous)
-pnpm eval                                  # L0 eval set: accuracy, escalation, cost → evals/results/
+pnpm eval                                  # L0 eval set: accuracy, escalation, false escalations, cost → evals/results/
+pnpm eval --gate                           # + check targets (evals/targets.json) and the baseline (evals/baselines/)
+pnpm eval --write-baseline                 # record this run as the baseline for its provider/model
 OPENROUTER_API_KEY=… pnpm demo             # same, on a real model (LLM_MODEL to override)
 pnpm test && pnpm typecheck                # hermetic, scripted fake model
 ```
