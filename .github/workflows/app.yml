@@ -1,0 +1,80 @@
+# Support pipeline (app/) — SPEC-2026-12-10-foundation-l0.
+#   check     — typecheck, hermetic tests (scripted fake model) and the L0 eval set on the offline
+#               stand-in model. Deterministic, no secret. Blocks the PR.
+#   eval-live — the same eval set on a real model via OpenRouter, 2 runs. Informational only;
+#               skipped when OPENROUTER_API_KEY is not set (e.g. fork PRs).
+name: app
+
+on:
+  pull_request:
+    paths:
+      - 'app/**'
+      - '.github/workflows/app.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'app/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  LLM_MODEL: anthropic/claude-haiku-4.5
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: app/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm test
+      - name: L0 eval (offline stand-in model, must pass every case)
+        run: pnpm eval --provider offline --require-all
+
+  eval-live:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    continue-on-error: true
+    defaults:
+      run:
+        working-directory: app
+    env:
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: app/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - name: L0 eval (real model, informational)
+        run: |
+          if [ -z "$OPENROUTER_API_KEY" ]; then
+            echo "skip: OPENROUTER_API_KEY not set"
+            exit 0
+          fi
+          pnpm eval --provider openrouter --repeat 2 | tee eval.txt
+          echo '```' >> "$GITHUB_STEP_SUMMARY"; cat eval.txt >> "$GITHUB_STEP_SUMMARY"; echo '```' >> "$GITHUB_STEP_SUMMARY"

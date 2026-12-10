@@ -1,0 +1,5 @@
+# pnpm 11+ reads build approvals here, not from package.json
+allowBuilds:
+  esbuild: true
+onlyBuiltDependencies:
+  - esbuild

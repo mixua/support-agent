@@ -1,0 +1,23 @@
+{
+  "name": "@support-agent/app",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Support pipeline demo: L0 self-service (KB answers with citations, test-env tools) and the shared handoff contract.",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "demo": "tsx src/cli/demo.ts",
+    "eval": "tsx evals/run.ts"
+  },
+  "dependencies": {
+    "zod": "^4.1.12"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsx": "^4.20.6",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.4"
+  }
+}

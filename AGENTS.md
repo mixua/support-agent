@@ -7,8 +7,8 @@ A demo for a business audience: one customer request moves from **L0 AI self-ser
 **L1 frontline support** and, when needed, to an **L2 specialist**, with a repeatable
 **evaluation** suite that shows answer accuracy, routing and escalation results.
 
-Status: **scaffold only.** No product code yet. The stack and module layout below are the
-*proposed* defaults; the first spec (`specs/ROADMAP.md`, step 0) confirms or changes them.
+Status: **foundation + L0 built** (`specs/2026-12-10-foundation-l0/`). L1, L2 and the eval report
+are next (`specs/ROADMAP.md`). Demo domain: a fictional standards & publications portal.
 
 ## Levels (what the demo must show)
 - **L0 · AI self-service** — answers from a knowledge base with citations; resolves at least one
@@ -19,14 +19,17 @@ Status: **scaffold only.** No product code yet. The stack and module layout belo
   ruled out) to continue the investigation without re-asking the customer.
 - **Evaluation** — a small, repeatable case set scored for answer accuracy, routing and escalation.
 
-## Proposed stack (confirm in step 0)
+## Stack (confirmed in SPEC-2026-12-10-foundation-l0)
 - Node ≥ 22, TypeScript ESM, **pnpm**, vitest, zod for every contract and every model output.
-- One LLM seam: an injected `LLMProvider`; tests use a fake provider, never a real model.
+- One LLM seam: an injected `LLMProvider` (`app/src/llm/`): `scripted` fake in tests, `offline`
+  stand-in when no key is set, `openrouter` for real runs. Tests never call a real model.
 - External systems (orders, identity, ticket queues) are **adapters with a test-env mock**.
 
-## Proposed layout (confirm in step 0)
-- `app/` — the support pipeline (`src/l0`, `src/l1`, `src/l2`, `src/contracts`, `src/adapters`).
-- `kb/` — the knowledge base (markdown articles with stable ids for citations).
+## Layout
+- `app/` — the support pipeline (`src/l0`, later `src/l1`, `src/l2`; `src/contracts`, `src/adapters`,
+  `src/llm`, `src/kb`, `src/cli`). See `app/README.md`.
+- `app/fixtures/<domain>/` — swappable domain data: KB articles (`kb/kb-NNN.md`, stable ids for
+  citations), customers, orders. `DOMAIN=<folder>` selects it.
 - `app/evals/` — **product** eval cases + scorer (accuracy / routing / escalation). Deterministic
   scoring by code; a model judge only where code cannot decide.
 - `evals/` — **harness** evals for this repo's own `.claude/` skills, agents and `AGENTS.md`
@@ -41,13 +44,15 @@ Status: **scaffold only.** No product code yet. The stack and module layout belo
 - **Side-effecting tools run only against the test environment** (password reset, order lookups),
   are idempotent, and log every call.
 - **One contract for the handoff packet** (L1 → person, L1 → L2): summary, classification, queue,
-  steps tried, evidence, open questions. Defined once in `app/src/contracts/`.
+  steps tried, evidence, open questions. Defined once in `app/src/contracts/handoff.ts`; tickets in
+  `app/src/contracts/ticket.ts`.
 - **Every model call is traceable**: model, tokens in/out, cost, latency, dropped items.
 
 ## Commands
 - Harness evals: `cd evals && pnpm install && pnpm eval:quality` (static, no model) ·
   `pnpm exec vitest run src` (deterministic unit tests) · model tiers: see `evals/README.md`.
-- Product commands are added by the step-0 spec.
+- Product: `cd app && pnpm install` · `pnpm test` · `pnpm typecheck` · `pnpm demo`
+  (`--interactive --as cust-001`) · `pnpm eval` (`--provider openrouter --repeat N`).
 
 ## Planning (Spec-Driven Development)
 Every feature goes `spec → plan → implement → verify`, all in one folder

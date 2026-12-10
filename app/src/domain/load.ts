@@ -1,0 +1,103 @@
+import { readFileSync, readdirSync, existsSync } from "node:fs";
+import { join, dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { z } from "zod";
+
+export const KbArticle = z.object({
+  id: z.string().regex(/^kb-\d{3}$/),
+  title: z.string().min(1),
+  tags: z.array(z.string()),
+  body: z.string().min(1),
+});
+export type KbArticle = z.infer<typeof KbArticle>;
+
+export const Customer = z.object({
+  id: z.string(),
+  name: z.string(),
+  email: z.string().email(),
+  plan: z.string(),
+  company: z.string().optional(),
+});
+export type Customer = z.infer<typeof Customer>;
+
+export const OrderStatus = z.enum(["processing", "printing", "shipped", "delivered", "on_hold"]);
+export const Order = z.object({
+  id: z.string().regex(/^ORD-\d{4}$/),
+  customerId: z.string(),
+  placedAt: z.string(),
+  updatedAt: z.string(),
+  status: OrderStatus,
+  carrier: z.string().optional(),
+  trackingNumber: z.string().optional(),
+  holdReason: z.string().optional(),
+  items: z.array(z.object({ sku: z.string(), title: z.string(), format: z.string(), qty: z.number() })).min(1),
+  total: z.number(),
+});
+export type Order = z.infer<typeof Order>;
+
+export const DomainInfo = z.object({
+  name: z.string(),
+  description: z.string(),
+  supportHours: z.string(),
+});
+
+export interface Domain {
+  folder: string;
+  info: z.infer<typeof DomainInfo>;
+  kb: KbArticle[];
+  customers: Customer[];
+  orders: Order[];
+}
+
+const here = dirname(fileURLToPath(import.meta.url));
+export const FIXTURES_ROOT = resolve(here, "../../fixtures");
+export const DEFAULT_DOMAIN = "standards-portal";
+
+/** Parses `---\nkey: value\ntags: [a, b]\n---\nbody`. Only the keys the KB uses. */
+export function parseArticle(raw: string, file: string): KbArticle {
+  const m = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(raw.replace(/\r\n/g, "\n"));
+  if (!m) throw new Error(`KB article ${file}: missing front matter`);
+  const meta: Record<string, string> = {};
+  for (const line of m[1]!.split("\n")) {
+    const kv = /^(\w+):\s*(.*)$/.exec(line.trim());
+    if (kv) meta[kv[1]!] = kv[2]!;
+  }
+  const tags = (meta.tags ?? "")
+    .replace(/^\[|\]$/g, "")
+    .split(",")
+    .map((t) => t.trim())
+    .filter(Boolean);
+  const parsed = KbArticle.safeParse({ id: meta.id, title: meta.title, tags, body: m[2]!.trim() });
+  if (!parsed.success) throw new Error(`KB article ${file}: ${parsed.error.issues.map((i) => i.path.join(".") + " " + i.message).join("; ")}`);
+  return parsed.data;
+}
+
+function readJson<T>(path: string, schema: z.ZodType<T>): T {
+  if (!existsSync(path)) throw new Error(`Domain fixture missing: ${path}`);
+  return schema.parse(JSON.parse(readFileSync(path, "utf8")));
+}
+
+/** Loads a domain fixture folder. `name` is a folder under fixtures/ or an absolute path. */
+export function loadDomain(name: string = process.env.DOMAIN ?? DEFAULT_DOMAIN): Domain {
+  const folder = name.startsWith("/") ? name : join(FIXTURES_ROOT, name);
+  const kbDir = join(folder, "kb");
+  if (!existsSync(kbDir)) throw new Error(`Domain fixture missing: ${kbDir}`);
+  const kb = readdirSync(kbDir)
+    .filter((f) => f.endsWith(".md"))
+    .sort()
+    .map((f) => parseArticle(readFileSync(join(kbDir, f), "utf8"), f));
+  if (kb.length === 0) throw new Error(`Domain fixture has no KB articles: ${kbDir}`);
+  const ids = new Set<string>();
+  for (const a of kb) {
+    if (ids.has(a.id)) throw new Error(`Duplicate KB article id: ${a.id}`);
+    ids.add(a.id);
+  }
+  const info = readJson(join(folder, "domain.json"), DomainInfo);
+  const customers = readJson(join(folder, "customers.json"), z.array(Customer));
+  const orders = readJson(join(folder, "orders.json"), z.array(Order));
+  const custIds = new Set(customers.map((c) => c.id));
+  for (const o of orders) {
+    if (!custIds.has(o.customerId)) throw new Error(`Order ${o.id} references unknown customer ${o.customerId}`);
+  }
+  return { folder, info, kb, customers, orders };
+}

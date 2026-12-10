@@ -1,0 +1,20 @@
+[
+  { "id": "ORD-1001", "customerId": "cust-001", "placedAt": "2026-11-20", "updatedAt": "2026-11-20", "status": "delivered",
+    "items": [{ "sku": "MS-120-PDF", "title": "MS-120 Pressure Vessel Inspection Code, 9th ed. (PDF)", "format": "pdf", "qty": 1 }],
+    "total": 245.0 },
+  { "id": "ORD-1002", "customerId": "cust-001", "placedAt": "2026-12-03", "updatedAt": "2026-12-08", "status": "shipped",
+    "carrier": "UPS", "trackingNumber": "1Z999AA10123456784",
+    "items": [{ "sku": "MS-305-PRT", "title": "MS-305 Pipeline Welding Practice, 4th ed. (print)", "format": "print", "qty": 2 }],
+    "total": 610.0 },
+  { "id": "ORD-1003", "customerId": "cust-001", "placedAt": "2026-12-09", "updatedAt": "2026-12-09", "status": "printing",
+    "items": [{ "sku": "MS-411-PRT", "title": "MS-411 Storage Tank Inspection, 2nd ed. (print)", "format": "print", "qty": 1 }],
+    "total": 320.0 },
+  { "id": "ORD-1004", "customerId": "cust-002", "placedAt": "2026-12-05", "updatedAt": "2026-12-05", "status": "on_hold",
+    "holdReason": "Waiting for purchase-order number confirmation",
+    "items": [{ "sku": "MS-COLL-ENT", "title": "Refining Collection, Enterprise, 25 seats", "format": "subscription", "qty": 1 }],
+    "total": 18750.0 },
+  { "id": "ORD-1005", "customerId": "cust-003", "placedAt": "2026-11-18", "updatedAt": "2026-11-26", "status": "delivered",
+    "carrier": "FedEx", "trackingNumber": "771234567890",
+    "items": [{ "sku": "MS-120-PRT", "title": "MS-120 Pressure Vessel Inspection Code, 9th ed. (print)", "format": "print", "qty": 1 }],
+    "total": 285.0 }
+]
