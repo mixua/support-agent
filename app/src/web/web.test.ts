@@ -257,7 +257,7 @@ describe("web demo", () => {
       for (const bad of ["pay-7781", "pay-7782", "evt-", "investigation", "duplicate", "finding", "hypothes", "brief", "refund", "licence_missing", "specialistgaps", "packets"]) expect(raw, bad).not.toContain(bad);
       // The L2 event keeps its place with a generic note; its finding kinds are gone.
       const esc = d.events.find((e: { action: string }) => e.action === "escalated");
-      expect(esc).toMatchObject({ actor: "ai:L2", note: "escalated to Order & Payment Specialists (L2)" });
+      expect(esc).toMatchObject({ actor: "ai:L2", note: "moved to Order & Payment Specialists (L2)" });
       // A ticket that stayed at L1 shows no L2 pre-check note, though the store has one.
       expect(app.env.tickets.get(lid)!.events.some((e) => e.actor === "ai:L2")).toBe(true);
       const l1 = (await get(`/api/tickets/${lid}`, front)).body;

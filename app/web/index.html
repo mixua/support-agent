@@ -12,33 +12,36 @@
       <span class="logo" aria-hidden="true">M</span>
       <div>
         <div class="brand-name" id="brand-name">Support demo</div>
-        <div class="brand-sub">AI self-service → frontline → specialist · test environment</div>
+        <div class="brand-sub">L0 → L1 → L2 · test environment</div>
       </div>
     </div>
     <nav class="tabs" aria-label="Views">
-      <a href="#chat" data-view="chat">1 · Customer chat</a>
-      <a href="#queue" data-view="queue">2 · Frontline queue <span class="count" id="count-l1"></span></a>
-      <a href="#specialist" data-view="specialist">3 · Specialist <span class="count" id="count-l2"></span></a>
+      <a href="#chat" data-view="chat"><span class="lock" hidden>🔒</span>1 · Customer chat</a>
+      <a href="#queue" data-view="queue"><span class="lock" hidden>🔒</span>2 · Frontline queue <span class="count" id="count-l1"></span></a>
+      <a href="#specialist" data-view="specialist"><span class="lock" hidden>🔒</span>3 · Specialist <span class="count" id="count-l2"></span></a>
       <a href="#safety" data-view="safety">4 · Safety</a>
       <a href="#eval" data-view="eval">5 · Evaluation</a>
     </nav>
     <div class="top-right">
+      <label class="picker" title="Demo role picker instead of a login; in production this is your SSO.">
+        <span class="small muted">Signed in as</span>
+        <select id="customer"></select>
+      </label>
       <span class="model" id="model" title="Model in use"></span>
       <button class="ghost" id="reset" title="Clear every ticket and conversation">Reset demo</button>
     </div>
   </header>
+  <div class="rolebar" id="rolebar" role="status" aria-live="polite"></div>
 
   <main>
     <!-- 1 · Customer chat -->
     <section class="view" id="view-chat">
       <aside class="side">
-        <label class="field">Signed in as
-          <select id="customer"></select>
-        </label>
         <button class="ghost wide" id="new-conv">New conversation</button>
+        <div id="account" class="account"></div>
         <h3>Try a request</h3>
         <div id="samples" class="samples"></div>
-        <h3>Test environment activity</h3>
+        <h3>Behind the scenes (demo only)</h3>
         <div id="activity" class="activity"><p class="muted">No tool calls yet.</p></div>
       </aside>
       <div class="chat">
@@ -66,6 +69,11 @@
     <section class="view" id="view-specialist" hidden>
       <aside class="side list" id="spec-list"></aside>
       <div class="detail" id="spec-detail"></div>
+    </section>
+
+    <!-- Shown instead of a view the current role may not open -->
+    <section class="view single" id="view-locked" hidden>
+      <div class="detail" id="locked-detail"></div>
     </section>
 
     <!-- 4 · How it stays safe (static) -->

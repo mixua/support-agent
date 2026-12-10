@@ -72,8 +72,8 @@ const WHO_SEES_WHAT = [
   ["Own chat and knowledge-base answers", "✓", "✓", "—", "—"],
   ["Own orders and request status", "—", "✓", "—", "—"],
   ["Ticket queue with summary and steps tried", "—", "—", "✓", "escalated only"],
-  ["Other customers' orders", "—", "—", "—", "escalated case only"],
-  ["Payment, licence and log records", "—", "—", "—", "escalated case only"],
+  ["Other customers' orders", "—", "—", "only as quoted in a ticket", "only inside an escalated case"],
+  ["Payment, licence and log records", "—", "—", "—", "only inside an escalated case"],
   ["Specialist case package", "—", "—", "—", "✓"],
 ].map(([what, ...cells]) => ({ what: what!, cells: cells as string[] }));
 
@@ -200,7 +200,7 @@ export function createDemoApp(opts: DemoAppOptions = {}) {
       // L2 notes can name findings: the escalation keeps a generic line, other L2 notes are dropped.
       events: t.events
         .filter((e) => !(e.actor === "ai:L2" && e.action !== "escalated"))
-        .map((e) => ({ at: e.at, actor: e.actor, action: e.action, note: e.actor === "ai:L2" ? `escalated to ${queueLabel(t.queue)}` : e.note })),
+        .map((e) => ({ at: e.at, actor: e.actor, action: e.action, note: e.actor === "ai:L2" ? `moved to ${queueLabel(t.queue)}` : e.note })),
     };
   }
 
@@ -260,7 +260,7 @@ export function createDemoApp(opts: DemoAppOptions = {}) {
     const name = customerId ? env.domain.customers.find((c) => c.id === customerId)!.name : null;
     const d = ROLE_TEXT[role];
     const views = Object.fromEntries(Object.entries(VIEW_KEY).map(([v, k]) => [v, ACCESS[k]!.roles.includes(role)]));
-    return { token, role, customerId, label: name ? `${name} · ${d.label}` : d.label, sees: d.sees, hides: d.hides, views };
+    return { token, role, roleName: ROLE_NAME[role], customerId, label: name ? `${name} · ${d.label}` : d.label, sees: d.sees, hides: d.hides, views };
   }
 
   const ticketsFor = (s: Session): Ticket[] =>
