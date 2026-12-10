@@ -37,6 +37,14 @@ exist, each module gets its own `INSIGHTS.md` and this file keeps only cross-cut
   customer message appends an L1 packet (normal priority, new reason). Views that read priority,
   reason or summary from the last packet silently demote the case; use `specialistPacket(t)` for L2
   tickets (`app/src/web/api.ts` › `currentPacket`, test in `web.test.ts` › Priya case).
+- 2026-12-10 (safety review): the only customer-facing text a model writes is the L0 KB answer
+  (`app/src/l0/agent.ts`, `kind: "answer"`); order status, reset, sign-in and handover replies are code
+  templates (`app/src/l0/replies.ts`). The model's category still picks the queue via `routing.json`, so
+  "a prompt cannot change the queue" is false; what holds is priority (`priorityFor`) and L2 escalation
+  (needs a finding in the customer's records). Word safety claims to that.
+- 2026-12-10 (CI): `eval-live` is `continue-on-error`; a report with every case at L1 `model_error` and
+  tokens 0/0 means OpenRouter calls failed (key/credit/outage), not a regression. Do not re-run it to
+  "fix" a PR; it spends the key.
 
 ## Session Notes
 
