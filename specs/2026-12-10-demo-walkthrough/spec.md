@@ -11,8 +11,8 @@ without installing a key or reading JSON. The presenter needs a short script for
 **User:** demo presenter, client stakeholder watching the video.
 
 ## Goals / Non-goals
-- Goal: one command (`pnpm web`) starts a local web app with four views: customer chat, frontline
-  queue (L1), specialist case (L2), evaluation.
+- Goal: one command (`pnpm web`) starts a local web app with five views: customer chat, frontline
+  queue (L1), specialist case (L2), safety (AC-12), evaluation.
 - Goal: works without an API key (offline stand-in); with `OPENROUTER_API_KEY` it uses the real model.
 - Goal: `docs/walkthrough.md`, a timed script for a 3–5 minute video.
 - Non-goal: a production UI, accounts, persistence, agent actions on tickets (assign, reply, resolve).
@@ -72,6 +72,11 @@ without installing a key or reading JSON. The presenter needs a short script for
   (those are for staff views only; L2 AC-11).   _(observable: `web.test.ts` › *AC-10*)_
 - AC-11: `docs/walkthrough.md` shall script a 3–5 minute video that follows one request from L0 to
   L1 to L2 and ends on the evaluation page; README states the one command.   _(observable: review)_
+- AC-12: The demo shall have a static "How it stays safe" view and `docs/walkthrough.md` a 30–45 s
+  beat and talking points that state the guardrails (customer scoping, citation gate, rule-owned
+  routing and escalation, secrets kept out, untrusted input, test env) and when a person steps in;
+  every statement shall match the code, and what is not built shall be labelled as such. Added
+  2026-12-10 at the owner's request.   _(observable: `web.test.ts` › *AC-1*; review)_
 
 ## Edge cases
 - No report on disk → eval view shows the run button → AC-6, AC-7.

@@ -348,16 +348,53 @@ function baselinesCard(list) {
         h("td", { class: "num" }, usd(b.costPerRequestUsd, false)), h("td", { class: "muted small", title: b.source }, `${when(b.recordedAt).slice(0, 10)} · ${b.runs} run(s)`))))));
 }
 
+// ───────────────────────── how it stays safe (static) ─────────────────────────
+// Every line here describes what the code does today; "where to see it" points at the demo.
+
+const SAFETY = [
+  ["Scoped to the signed-in customer", "Order lookups return only the signed-in customer's orders; anyone else's order is reported as not found on this account. L2 reads only that customer's payments, licences and logs.", "Chat: “Try to see someone else's order”."],
+  ["Answers only from the knowledge base", "The only text the model writes for the customer is a knowledge-base answer, and one that does not cite an article retrieved for this request is dropped before the customer sees it; the request goes to a person with the reason. Order status, password reset and handover replies are fixed texts filled in by code.", "Chat: 📄 source chip on each knowledge-base answer."],
+  ["Code makes the decisions", "Priority and escalation to a specialist come from rules (handover reason, customer plan, the customer's records). The model picks only a category from a fixed list, the routing table maps it to a queue, and it writes the specialist brief. A prompt cannot raise the priority, invent a queue or reach a specialist without evidence in the records.", "Frontline queue: Routing card. Evaluation: injection cases."],
+  ["Secrets never reach the chat or the model", "The password-reset link stays in the test mailbox; the reply is the same whether or not the account exists. E-mails are masked in tickets and logs, payments show only the card's last digits.", "Chat: password reset sample and Test environment activity."],
+  ["Customer text is untrusted data", "It reaches a prompt only inside an untrusted block, never as instructions. The evaluation has a prompt-injection case at every level.", "Evaluation: cases l0-inject-order, l1-inject-queue, l2-inject-escalate."],
+  ["Test environment only", "Every tool (orders, password reset, tickets, payment records) is a test-environment adapter, and every call is logged.", "Chat: Test environment activity."],
+];
+const HUMAN = [
+  ["Immediately", "When the customer asks for a person. Measured in every evaluation run (target 100 %)."],
+  ["When the AI is not sure", "No knowledge-base article supports an answer, a system fails, or a rule stops self-service (e.g. too many password resets)."],
+  ["When money or access changes", "The AI has no refund, licence or account-change tool. L2 prepares the steps (refund the duplicate payment, re-run licence provisioning) and the specialist carries them out."],
+  ["Not needed for routine requests", "Order status, password reset and how-to questions are closed by AI on its own, unless one of the rules above applies."],
+];
+const PRODUCTION = [
+  "Detect complaints, legal threats and frustration and route them straight to a person.",
+  "Scan replies for personal data before they are sent.",
+  "Keep the audit log and model traces in durable storage with retention rules.",
+  "Add red-team cases to the evaluation set on a regular schedule.",
+];
+
+function renderSafety() {
+  clear($("safety-detail"),
+    h("div", { class: "detail-head" }, h("div", {}, h("div", { class: "muted small" }, "Guardrails in this demo"), h("h2", {}, "How it stays safe"),
+      h("p", { class: "muted" }, "First principle: the AI cannot reveal what it cannot reach. Output checks are a second layer."))),
+    section("What the AI can see and say", h("table", { class: "tbl" },
+      h("thead", {}, h("tr", {}, h("th", {}, "Control"), h("th", {}, "What the code does"), h("th", {}, "Where to see it"))),
+      h("tbody", {}, SAFETY.map(([c, what, where]) => h("tr", {}, h("td", {}, h("strong", {}, c)), h("td", {}, what), h("td", { class: "muted" }, where)))))),
+    h("div", { class: "grid2" },
+      section("When a person steps in", h("dl", { class: "defs" }, HUMAN.map(([k, v]) => [h("dt", {}, k), h("dd", {}, v)]))),
+      section("Next for production (not in this demo)", h("ul", {}, PRODUCTION.map((x) => h("li", {}, x))))));
+}
+
 // ───────────────────────── shell ─────────────────────────
 
 const currentView = () => (location.hash.slice(1) || "chat").split("/")[0];
 
 function showView() {
-  const v = ["chat", "queue", "specialist", "eval"].includes(currentView()) ? currentView() : "chat";
+  const v = ["chat", "queue", "specialist", "safety", "eval"].includes(currentView()) ? currentView() : "chat";
   for (const s of document.querySelectorAll(".view")) s.hidden = s.id !== `view-${v}`;
   for (const a of document.querySelectorAll(".tabs a")) a.classList.toggle("active", a.dataset.view === v);
   if (v === "queue") void refreshTickets().then(renderQueue);
   if (v === "specialist") void refreshTickets().then(renderSpecialistList);
+  if (v === "safety") renderSafety();
   if (v === "eval") void renderEval().catch((e) => clear($("eval-detail"), h("p", { class: "error" }, e.message)));
   if (v === "chat") $("input").focus();
 }
