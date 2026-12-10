@@ -1,0 +1,19 @@
+{
+  "caseSet": "l0",
+  "version": 1,
+  "provider": "offline",
+  "model": "offline-heuristic-v1",
+  "promptVersion": "l0-v1",
+  "source": "local run 2026-12-10T13-37-57-619Z",
+  "recordedAt": "2026-12-10T13:37:57.620Z",
+  "runs": 1,
+  "rates": {
+    "accuracy": 1,
+    "escalation": 1,
+    "humanRequestEscalation": 1,
+    "falseEscalation": 0,
+    "resolvedWithoutHuman": 0.7142857142857143,
+    "routing": null
+  },
+  "costPerRequestUsd": 0
+}

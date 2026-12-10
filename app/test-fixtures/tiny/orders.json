@@ -1,0 +1,1 @@
+[{"id":"ORD-0001","customerId":"c-1","placedAt":"2026-01-01","updatedAt":"2026-01-02","status":"processing","items":[{"sku":"B1","title":"Road bike","format":"physical","qty":1}],"total":900}]

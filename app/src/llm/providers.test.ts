@@ -1,0 +1,46 @@
+import { describe, expect, it } from "vitest";
+import { OpenRouterProvider } from "./openrouter.js";
+import { OfflineProvider } from "./offline.js";
+import { selectProvider } from "./select.js";
+import type { LLMRequest } from "./provider.js";
+
+const req: LLMRequest = {
+  system: "s", user: "u", promptVersion: "l0-v1", maxTokens: 100,
+  context: { message: "hi", signedIn: false, articles: [], retrievalScores: {} },
+};
+
+describe("LLM providers", () => {
+  it("OpenRouter maps usage and cost, and sends JSON mode", async () => {
+    let body: any;
+    const fake = (async (_url: string, init: RequestInit) => {
+      body = JSON.parse(String(init.body));
+      return new Response(JSON.stringify({
+        model: "anthropic/claude-haiku-4.5",
+        choices: [{ message: { content: '{"intent":"other"}' } }],
+        usage: { prompt_tokens: 812, completion_tokens: 40, cost: 0.00101 },
+      }));
+    }) as unknown as typeof fetch;
+    const res = await new OpenRouterProvider("k", undefined, fake).complete(req);
+    expect(res).toMatchObject({ tokensIn: 812, tokensOut: 40, usd: 0.00101, text: '{"intent":"other"}' });
+    expect(body.response_format).toEqual({ type: "json_object" });
+    expect(body.temperature).toBe(0);
+  });
+
+  it("OpenRouter surfaces HTTP errors", async () => {
+    const fake = (async () => new Response("rate limited", { status: 429 })) as unknown as typeof fetch;
+    await expect(new OpenRouterProvider("k", undefined, fake).complete(req)).rejects.toThrow(/429/);
+  });
+
+  it("selects offline without a key and OpenRouter with one (AC-21)", () => {
+    expect(selectProvider({}).name).toBe("offline");
+    expect(selectProvider({ OPENROUTER_API_KEY: "x" }).name).toBe("openrouter");
+    expect(selectProvider({ OPENROUTER_API_KEY: "x", LLM_PROVIDER: "offline" }).name).toBe("offline");
+    expect(() => selectProvider({ LLM_PROVIDER: "openrouter" })).toThrow(/OPENROUTER_API_KEY/);
+  });
+
+  it("offline stand-in returns the model output shape with zero cost", async () => {
+    const res = await new OfflineProvider().complete({ ...req, context: { ...req.context, message: "I forgot my password, a@b.com" } });
+    expect(JSON.parse(res.text)).toMatchObject({ intent: "password_reset", tool: { name: "password_reset", args: { email: "a@b.com" } } });
+    expect(res.usd).toBe(0);
+  });
+});
