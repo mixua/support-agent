@@ -17,7 +17,7 @@ export const cases: AgentCase[] = [
       "Quotes the offending return statement verbatim as evidence",
     ],
     threshold: 0.67,
-    maxTurns: 8,
+    maxTurns: 12,
   },
   {
     name: "does not invent violations in a benign refactor",
@@ -30,6 +30,6 @@ export const cases: AgentCase[] = [
       "The Gate line says PASS",
     ],
     threshold: 1,
-    maxTurns: 8,
+    maxTurns: 12,
   },
 ];

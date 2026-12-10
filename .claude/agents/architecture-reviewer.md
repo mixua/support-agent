@@ -37,7 +37,10 @@ report, which destroys review independence.
 If a doc listed above does not exist yet, record `severity: info`, `rule: missing-reference-doc`.
 
 ### Step 2 — Identify the file set
-Audit the files the caller provides. Announce them at the top of your output.
+Audit the files the caller provides. Announce them at the top of your output. When the caller
+gives a diff inline for files that do not exist on disk yet, review the diff as given: do not
+search the repo for those files or their modules, and record a missing module `AGENTS.md` once
+as `info` instead of looking for it. Always finish with the full report, even with zero findings.
 
 ### Step 3 — Apply the structural checks
 
