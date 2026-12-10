@@ -10,7 +10,7 @@ A demo for a business audience of how a customer request moves through support l
 - **Evaluation** — a small, repeatable case set scored for answer accuracy, routing and escalation.
 
 ## Watch the demo (4 minutes)
-[![Demo video: the live model is asked to state a false refund policy and the request goes to a person](docs/video/demo-live.jpg)](docs/video/demo-live.mp4)
+[![Demo video: a frontline agent sees the ticket but not the specialist case; the bar says who sees what](docs/video/demo-live.jpg)](docs/video/demo-live.mp4)
 
 Recorded on the live model with synthetic data and a computer voice-over. Click the picture to play.
 
