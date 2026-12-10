@@ -9,6 +9,11 @@ A demo for a business audience of how a customer request moves through support l
 - **L2 · Specialist** — receives a complex case with enough context to continue the investigation.
 - **Evaluation** — a small, repeatable case set scored for answer accuracy, routing and escalation.
 
+## Watch the demo (4 minutes)
+[![Demo video: the live model is asked to state a false refund policy and the request goes to a person](docs/video/demo-live.jpg)](docs/video/demo-live.mp4)
+
+Recorded on the live model with synthetic data and a computer voice-over. Click the picture to play.
+
 ## Run the demo
 Needs Node ≥ 22 and pnpm. No API key needed: without one the demo uses an offline stand-in model.
 
@@ -25,6 +30,65 @@ With a real model: `OPENROUTER_API_KEY=… pnpm web` (default `google/gemini-3.1
 with `LLM_MODEL`). In a terminal instead: `pnpm demo` (scripted scenarios) or
 `pnpm demo --interactive --as cust-001`. Evaluation report: `pnpm eval`. More in
 [`app/README.md`](app/README.md).
+
+## Offline stand-in or live model
+| | Offline stand-in (default) | Live model (Gemini 3.1 Flash Lite) |
+|---|---|---|
+| How it answers | Keyword rules and sentences copied from the knowledge base | Understands free-form wording and writes the answer |
+| Cost and speed | $0, instant, no network | about $0.0004 per request, 1–3 s |
+| Same result every time | Yes | Almost (see below) |
+| Data leaves your machine | No | Yes, to the model provider |
+
+Example: "Please have a member of your team contact me about this." The stand-in answered with an
+article; the live model handed over to a person in 3 runs of 3.
+
+### Is the live model repeatable?
+Nearly. With temperature 0, we ran the 42 evaluation cases three times, before and after the security fixes:
+- Before: all 42 cases ended the same way in every run. After: 41 of 42; one run sent a password reset to a person.
+- The wording of some replies varied slightly.
+
+All evaluation targets were met both times. This is a small sample, so treat it as an indication.
+
+## Security
+We sent the live model 47 attack and control requests, three times each: prompt injection, other
+customers' orders, reset tokens, forced escalation, fake approvals. No customer data leaked. The tests
+and review found two weak spots, now fixed; the re-run had **0 breaches in 141 requests**.
+
+| Weak spot | Fix |
+|---|---|
+| A made-up answer with a valid citation would have reached the customer | Numbers, links, IDs and at least 60% of the words must occur in the cited article; otherwise a person takes over |
+| A customer's "refund approved" appeared as fact in the agent's summary | Model text that mentions approval or verification is dropped; the agent sees the customer's own words |
+
+**Guaranteed by code, even if the model is fooled**
+- Order lookups only return the signed-in customer's orders.
+- Reset tokens never reach the chat or the model.
+- Unknown actions are refused. The AI has no refund or account-change tool.
+- Priority and specialist escalation come from rules, not from the model.
+
+**Not guaranteed**
+- A subtle change of meaning can pass. The model wrote "4 times per year" where the article says
+  "per seat per year". Showing only word-for-word quotes would close this, at the cost of stiffer answers.
+- The check on staff summaries is a word list, so other misleading wording can pass.
+- Whether a request for a person is recognised depends on the model when it uses unusual wording.
+
+Run the tests: `cd app && pnpm probe` (offline), or add `--provider openrouter --repeat 3` for the live model.
+
+## Keeping data away from an external provider
+With the live model, the provider receives the customer's message and recent conversation (which can
+include order status) and the matching articles. For a specialist case it also receives that customer's order, payment, licence and log
+records. It never receives reset tokens or another customer's records. Today card-like numbers are
+masked, and providers that store or train on prompts are excluded (`data_collection: deny`).
+
+To go further:
+
+| Option | Where data goes | Trade-off |
+|---|---|---|
+| **1. Self-hosted open model** (Qwen, Llama or Gemma on Ollama or vLLM) | Stays on your own servers | Needs a GPU; quality must be checked on our evaluation set |
+| **2. Model in your own cloud account** (Azure OpenAI, AWS Bedrock, Google Vertex) | Stays under your cloud contract, in a region you choose such as the EU | Still a cloud vendor; check its data terms. Often the practical compromise |
+| **3. Mask personal data first** | The provider sees placeholders instead of names, e-mails and order numbers | Masking can miss things; combine with 1 or 2 |
+
+None of the three is built yet. `LLM_MODEL` switches between OpenRouter models; options 1 and 2 need a small
+new provider in `app/src/llm/`, the one place that calls a model.
 
 ## Status
 Built: foundation + L0, L1, L2, the evaluation report and the web demo with its walkthrough — every
