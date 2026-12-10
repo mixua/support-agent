@@ -3,7 +3,8 @@
 L0 AI self-service, L1 frontline routing and L2 specialist escalation for a fictional standards &
 publications portal, against a **test environment** (no real customers, orders, payments, e-mail or
 ticket system). Specs: `specs/2026-12-10-foundation-l0/spec.md`,
-`specs/2026-12-10-l1-routing-handoff/spec.md`, `specs/2026-12-10-l2-specialist-context/spec.md`.
+`specs/2026-12-10-l1-routing-handoff/spec.md`, `specs/2026-12-10-l2-specialist-context/spec.md`,
+`specs/2026-12-10-eval-report/spec.md`, `specs/2026-12-10-demo-walkthrough/spec.md`.
 
 A turn goes L0 → (if handed off) L1: one classification call picks a category from
 `fixtures/<domain>/routing.json`, code maps it to a queue and a priority, and the test-env ticket
@@ -20,6 +21,7 @@ so far. One model call writes a brief and may add hypotheses grounded in the evi
 
 ```bash
 pnpm install
+pnpm web                                   # web demo at http://localhost:3000 (PORT, HOST to change; key optional)
 pnpm demo                                  # scripted L0, L1 and L2 scenarios, offline stand-in model (no key)
 pnpm demo --interactive --as cust-001      # chat as Jane Carter (omit --as for anonymous)
 pnpm eval                                  # every case set (L0, L1, L2) → one report: evals/results/report-<provider>.{md,json,html}
@@ -43,6 +45,7 @@ pnpm test && pnpm typecheck                # hermetic, scripted fake model
 | `src/adapters/records.ts` | Test-env payments ledger, licences and system log (read-only, one customer at a time, audited). |
 | `src/pipeline.ts` | `createSupport()` wiring L0 → L1 → L2 (`src/index.ts`). |
 | `src/adapters/tickets.ts` | Test-env ticket queues (one open ticket per conversation, audited). |
+| `src/web/` · `web/` | Web demo: `node:http` JSON API over one test environment (`api.ts`), static page with chat, frontline queue, specialist case and evaluation views (`web/app.js`, no build). Spec `specs/2026-12-10-demo-walkthrough/`. The only `src/` module allowed to import `evals/` (to run the offline evaluation from the page). Answers only on localhost names (DNS-rebinding guard) unless `HOST` is set. |
 | `evals/` | Case sets `l0.v1.json` (L0 only), `l1.v1.json` (L0 → L1) and `l2.v1.json` (L0 → L1 → L2), deterministic scorer, runner, report (`report.ts`, JSON schema `eval-report.v1` for the web UI). "Resolved without a person" counts answers and completed actions only; a clarifying question ("please sign in") is reported on its own. |
 
 Test customers: `cust-001` Jane Carter (orders ORD-1001..1003), `cust-002` Omar Haddad (ORD-1004,

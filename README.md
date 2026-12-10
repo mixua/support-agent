@@ -13,21 +13,28 @@ A demo for a business audience of how a customer request moves through support l
 Needs Node ≥ 22 and pnpm. No API key needed: without one the demo uses an offline stand-in model.
 
 ```bash
-cd app && pnpm install && pnpm demo
+cd app && pnpm install && pnpm web      # → open http://localhost:3000
 ```
 
-With a real model: `OPENROUTER_API_KEY=… pnpm demo` (default `anthropic/claude-haiku-4.5`, override
-with `LLM_MODEL`). Chat yourself: `pnpm demo --interactive --as cust-001`. Eval report: `pnpm eval`.
-More in [`app/README.md`](app/README.md).
+Four views: **customer chat** (L0 answers with sources, order status, password reset; L1 handover;
+L2 escalation), **frontline queue** (L1 tickets with summary and steps tried), **specialist** (the L2
+case package) and **evaluation** (accuracy, routing, escalation, cost per request). The video script
+is [`docs/walkthrough.md`](docs/walkthrough.md).
+
+With a real model: `OPENROUTER_API_KEY=… pnpm web` (default `anthropic/claude-haiku-4.5`, override
+with `LLM_MODEL`). In a terminal instead: `pnpm demo` (scripted scenarios) or
+`pnpm demo --interactive --as cust-001`. Evaluation report: `pnpm eval`. More in
+[`app/README.md`](app/README.md).
 
 ## Status
-Built: foundation + **L0** ([spec](specs/2026-12-10-foundation-l0/spec.md)). Next: L1, L2, the eval
-report and the walkthrough — see [`specs/ROADMAP.md`](specs/ROADMAP.md).
+Built: foundation + L0, L1, L2, the evaluation report and the web demo with its walkthrough — every
+step of [`specs/ROADMAP.md`](specs/ROADMAP.md).
 
 ## Where things are
 | Path | What |
 |---|---|
-| [`app/`](app/) | The support pipeline, domain fixtures and product evals |
+| [`app/`](app/) | The support pipeline, domain fixtures, product evals and the web demo (`app/web/`) |
+| [`docs/walkthrough.md`](docs/walkthrough.md) | Script for the 3–5 minute demo video |
 | [`AGENTS.md`](AGENTS.md) (`CLAUDE.md` → symlink) | Rules for humans and agents: levels, invariants, layout, commands |
 | [`specs/`](specs/) | Spec-Driven Development: one folder per feature with spec → plan → verification |
 | [`TESTING.md`](TESTING.md) | Testing and evaluation strategy |
