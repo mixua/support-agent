@@ -35,8 +35,8 @@ pnpm test && pnpm typecheck                # hermetic, scripted fake model
 
 **Model cost.** Default real model `google/gemini-3.1-flash-lite` (~$0.00035 per request over the
 eval sets; `anthropic/claude-haiku-4.5` was ~$0.0014). `LLM_MODEL` overrides it, `LLM_BUDGET_USD`
-sets a hard cap on what one process (an eval run, a demo server) may spend; once reached, model
-calls fail and requests hand over to L1. In CI the live eval is opt-in: Actions → *app* → *Run
+sets a hard cap on what one process (an eval run, a demo server) may spend, $1 when not set;
+once reached, model calls fail before the network and requests hand over to L1. In CI the live eval is opt-in: Actions → *app* → *Run
 workflow* (model, repeat, budget) or the `eval-live` label on a PR; one run, capped at $0.30.
 
 | Path | What |

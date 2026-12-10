@@ -7,9 +7,13 @@ import type { LLMProvider, LLMRequest, LLMResponse } from "./provider.js";
  */
 export const DEFAULT_OPENROUTER_MODEL = "google/gemini-3.1-flash-lite";
 
+/** Used only when OpenRouter reports no cost: priced above any model we run, so the cap errs safe. */
+const FALLBACK_USD_PER_TOKEN = { in: 3 / 1e6, out: 15 / 1e6 };
+
 /**
  * Hard spend cap shared by every provider instance of one process (one eval run, one demo server).
  * Once the cost OpenRouter reported reaches the limit, further calls fail before the network.
+ * A call without a reported cost is counted at a conservative token price, never as free.
  */
 export class SpendGuard {
   spentUsd = 0;
@@ -19,8 +23,8 @@ export class SpendGuard {
       throw new Error(`LLM budget reached: $${this.spentUsd.toFixed(4)} of $${this.limitUsd} (LLM_BUDGET_USD)`);
     }
   }
-  add(usd: number | null): void {
-    if (usd !== null) this.spentUsd += usd;
+  add(usd: number | null, tokensIn = 0, tokensOut = 0): void {
+    this.spentUsd += usd ?? tokensIn * FALLBACK_USD_PER_TOKEN.in + tokensOut * FALLBACK_USD_PER_TOKEN.out;
   }
 }
 
@@ -32,7 +36,7 @@ export class OpenRouterProvider implements LLMProvider {
     readonly model: string = DEFAULT_OPENROUTER_MODEL,
     private fetchImpl: typeof fetch = fetch,
     private timeoutMs = 30_000,
-    private guard?: SpendGuard,
+    readonly guard?: SpendGuard,
   ) {}
 
   async complete(req: LLMRequest): Promise<LLMResponse> {
@@ -62,13 +66,9 @@ export class OpenRouterProvider implements LLMProvider {
     const text = data.choices?.[0]?.message?.content;
     if (typeof text !== "string") throw new Error("OpenRouter: empty completion");
     const usd = typeof data.usage?.cost === "number" ? data.usage.cost : null;
-    this.guard?.add(usd);
-    return {
-      text,
-      model: data.model ?? this.model,
-      tokensIn: data.usage?.prompt_tokens ?? 0,
-      tokensOut: data.usage?.completion_tokens ?? 0,
-      usd,
-    };
+    const tokensIn = data.usage?.prompt_tokens ?? 0;
+    const tokensOut = data.usage?.completion_tokens ?? 0;
+    this.guard?.add(usd, tokensIn, tokensOut);
+    return { text, model: data.model ?? this.model, tokensIn, tokensOut, usd };
   }
 }
