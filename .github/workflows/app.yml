@@ -40,10 +40,6 @@ on:
         description: Run the adversarial + repeatability probes in eval-live (informational, evals/probes.json)
         type: boolean
         default: false
-      record:
-        description: Also record the narrated demo video on the live model (spends a little; artifact demo-video)
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -148,19 +144,3 @@ jobs:
             app/evals/results/
             app/evals/baselines/
           if-no-files-found: ignore
-      - name: Record demo video (live model)
-        if: github.event_name == 'workflow_dispatch' && inputs.record == true
-        working-directory: .
-        run: bash demo-video/record.sh
-      - name: Upload demo video
-        if: always() && github.event_name == 'workflow_dispatch' && inputs.record == true
-        uses: actions/upload-artifact@v4
-        with:
-          name: demo-video
-          path: |
-            demo-video/out/silent.mp4
-            demo-video/out/timeline.json
-            demo-video/out/replies.log
-            demo-video/out/server.log
-            demo-video/out/png/
-          if-no-files-found: warn
