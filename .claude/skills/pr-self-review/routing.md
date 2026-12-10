@@ -31,7 +31,7 @@ code the author didn't write. Use the hunk ranges from `git diff "$BASE"` to bou
 |--------|-----------|
 | **Pipeline** | `app/src/**/*.ts` |
 | **Content** | `kb/**` |
-| **Eval** | `app/evals/**`, `evals/**` |
+| **Eval** | `app/evals/**` |
 | **Tests** | `**/*.test.ts`, `**/*.it.test.ts` (style only, never blocks) |
 
 ## 3. Rule map

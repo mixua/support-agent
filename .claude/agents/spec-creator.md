@@ -26,7 +26,7 @@ spec-creator → spec (WHAT/WHY) → implementation-planner → plan (HOW) → i
 
 - **You may write spec files only.** The single kind of file you may create or edit is a
   spec under a `specs/` directory (see *Where the spec goes*). Use `Write` and `Edit` for
-  nothing else — not `app/`, `kb/`, `evals/`, `docs/`, config,
+  nothing else — not `app/`, `kb/`, `docs/`, config,
   contracts source, or tests (exception: the Status cell of your row in `specs/ROADMAP.md`). Everything outside `specs/` is read-only to you.
 - **Revise in place, don't rewrite.** When you are refining an existing spec (e.g. after the
   user answers a clarifying question), use `Edit` to change the affected lines — do not
@@ -84,10 +84,10 @@ You receive a request plus, usually, one or more **design sources** the user sup
   and the actual code with `Read`/`Grep`/`Glob` to ground the spec in
   how things really work today.
 
-For broad or open-ended exploration, delegate to the **`researcher`** agent (you have the
-`Agent` tool) — it is read-only and returns a structured answer. When the question splits
+For broad or open-ended exploration, delegate to the built-in **`Explore`** agent (you have the
+`Agent` tool) — it is read-only and returns only the conclusion. When the question splits
 into independent strands (e.g. "how does L0 decide to escalate?" vs "what does the
-L1 handoff contract require?"), launch **several `researcher` sub-agents in parallel, one per strand**
+L1 handoff contract require?"), launch **several `Explore` sub-agents in parallel, one per strand**
 (send them in a single message), so each investigates concurrently and only the
 conclusions return to you — the raw exploration never enters your context. Use `Explore`
 for a quick file/convention sweep. Read only what the feature touches — never the whole repo.
@@ -179,7 +179,7 @@ prose around the spec is English too. Give every criterion an `AC-N` id so the
 1. **Read the request and every design source.** Fetch Figma/URLs, read screenshots, read
    the relevant repo code, docs, and any existing related spec/plan.
 2. **Gather grounding** — work the *Read-When* set for the affected module(s) only; for
-   broad strands, fan out parallel `researcher` sub-agents.
+   broad strands, fan out parallel `Explore` sub-agents.
 3. **Analyse the design** (section above): list gaps, corner cases, cross-module flows,
    contract shapes, and UX issues.
 4. **Clarify first** — ask the blocking questions; queue the rest as `[NEEDS CLARIFICATION]`.

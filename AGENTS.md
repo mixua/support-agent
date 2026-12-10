@@ -29,8 +29,6 @@ Status: **scaffold only.** No product code yet. The stack and module layout belo
 - `kb/` — the knowledge base (markdown articles with stable ids for citations).
 - `app/evals/` — **product** eval cases + scorer (accuracy / routing / escalation). Deterministic
   scoring by code; a model judge only where code cannot decide.
-- `evals/` — **harness** evals for this repo's own `.claude/` skills, agents and `AGENTS.md`
-  (ported from dev-digest). Never mixed with product evals.
 - `specs/` — SDD artefacts (see *Planning*).
 
 ## Invariants (apply from the first line of product code)
@@ -45,8 +43,6 @@ Status: **scaffold only.** No product code yet. The stack and module layout belo
 - **Every model call is traceable**: model, tokens in/out, cost, latency, dropped items.
 
 ## Commands
-- Harness evals: `cd evals && pnpm install && pnpm eval:quality` (static, no model) ·
-  `pnpm exec vitest run src` (deterministic unit tests) · model tiers: see `evals/README.md`.
 - Product commands are added by the step-0 spec.
 
 ## Planning (Spec-Driven Development)
@@ -68,5 +64,4 @@ already answer the question — then read code.
 - Agents and the intended workflow → `.claude/agents/README.md`
 - Executing an approved plan → `/run-plan plan:specs/<folder>/plan.md`
 - Before push / PR → `/pr-self-review`
-- After a multi-agent run → `/workflow-retro`
 - Testing strategy → `TESTING.md`

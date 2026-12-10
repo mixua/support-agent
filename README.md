@@ -10,7 +10,7 @@ A demo for a business audience of how a customer request moves through support l
 - **Evaluation** — a small, repeatable case set scored for answer accuracy, routing and escalation.
 
 ## Status
-Scaffold only: the planning process, agents and harness evals are in place; product code starts
+Scaffold only: the planning process and agents are in place; product code starts
 with step 0 of [`specs/ROADMAP.md`](specs/ROADMAP.md).
 
 ## Where things are
@@ -20,7 +20,6 @@ with step 0 of [`specs/ROADMAP.md`](specs/ROADMAP.md).
 | [`specs/`](specs/) | Spec-Driven Development: one folder per feature with spec → plan → verification |
 | [`TESTING.md`](TESTING.md) | Testing and evaluation strategy |
 | [`.claude/agents/`](.claude/agents/) | spec-creator, implementation-planner, implementer, reviewers, … |
-| [`.claude/skills/`](.claude/skills/) | `/run-plan`, `/pr-self-review`, `/engineering-insights`, `/workflow-retro` |
-| [`evals/`](evals/) | Harness evals for the agents and skills above |
+| [`.claude/skills/`](.claude/skills/) | `/run-plan`, `/pr-self-review`, `/engineering-insights` |
 
 The process and tooling are ported from the dev-digest project and adapted to this demo.

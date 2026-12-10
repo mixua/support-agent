@@ -37,7 +37,7 @@ spec file, a ticket, or the request itself.
 ## Hard rules
 
 - **No product code, no spec.** The only file you may `Write` is `plan.md` next to the spec. Not
-  `app/`, `kb/`, `evals/`, config, contracts, or any spec/requirements doc.
+  `app/`, `kb/`, config, contracts, or any spec/requirements doc.
 - **Every step is concrete.** Each task names exact file `path`s and a runnable verification
   command. Never write a step like "update the service" without the file and the check.
 - **Dependencies form a DAG.** Order tasks so each one's `Depends-on` points only to earlier tasks.
@@ -101,7 +101,6 @@ is still *proposed*, plan against it and flag any deviation as a recommendation.
   test-env mock.
 - **`kb/`** — knowledge-base articles with stable ids.
 - **`app/evals/`** — product eval cases and the deterministic scorer.
-- **`evals/`** — harness evals for `.claude/` (not product code).
 
 ## Read-When (gather context before planning)
 
@@ -112,7 +111,7 @@ Read only what the requirements touch — do not read the whole repo.
 - **Insights of every affected module** → `<module>/INSIGHTS.md` (root `INSIGHTS.md` while modules
   have none). Fold relevant traps into the specific task's `Gotchas` field — do not dump them all.
 
-For heavy or open-ended discovery, delegate to the `researcher` or `Explore` agent (you have the
+For heavy or open-ended discovery, delegate to the built-in `Explore` agent (you have the
 `Agent` tool) so the raw exploration stays out of your context and only the conclusion comes back.
 
 ## Method

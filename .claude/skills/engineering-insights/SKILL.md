@@ -1,6 +1,6 @@
 ---
 name: engineering-insights
-description: Captures non-obvious engineering insights into the touched module's INSIGHTS.md (app modules, kb, evals, or the root file). Use during a session the moment you hit something a future agent would otherwise relearn — a gotcha, a working approach, a dead-end antipattern, a codebase convention, a tool/library quirk, a recurring error+fix, or an open question — and again at session end, on "wrap up" / "retro", or when /engineering-insights is invoked. Reads the existing file first, never duplicates, writes only substantial file-grounded entries, and is strictly append-only (never overwrites).
+description: Captures non-obvious engineering insights into the touched module's INSIGHTS.md (app modules, kb, product evals, or the root file). Use during a session the moment you hit something a future agent would otherwise relearn — a gotcha, a working approach, a dead-end antipattern, a codebase convention, a tool/library quirk, a recurring error+fix, or an open question — and again at session end, on "wrap up" / "retro", or when /engineering-insights is invoked. Reads the existing file first, never duplicates, writes only substantial file-grounded entries, and is strictly append-only (never overwrites).
 ---
 
 # Engineering Insights
@@ -18,7 +18,6 @@ Write to the file of the package the work actually touched:
 | a module under `app/` (`l0`, `l1`, `l2`, `contracts`, `adapters`) | `app/INSIGHTS.md` until the module has its own |
 | `kb/` content | `kb/INSIGHTS.md` |
 | product evals (`app/evals/`) | `app/evals/INSIGHTS.md` |
-| harness evals (`evals/`) | `evals/INSIGHTS.md` |
 | no module exists yet / cross-cutting | root `INSIGHTS.md` |
 | spans several packages | write the part relevant to each, to each file |
 

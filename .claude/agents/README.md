@@ -7,8 +7,6 @@ Claude routes work by `description`, so descriptions are written as trigger rule
 
 | Agent | Model | Role | Writes? |
 |-------|-------|------|---------|
-| [`researcher`](./researcher.md) | sonnet | Read-only research (project + internet), strict structured output | No |
-| [`brainstorm`](./brainstorm.md) | opus | Compares 2–4 grounded options before planning, recommends one | No |
 | [`spec-creator`](./spec-creator.md) | opus | SDD spec author — EARS ACs, eval cases per spec; writes only `specs/<folder>/spec.md` | spec only |
 | [`implementation-planner`](./implementation-planner.md) | opus | Plans an approved spec — tasks → AC-IDs, DAG, owned paths; writes only `plan.md` next to the spec | plan only |
 | [`implementer`](./implementer.md) | sonnet | Implements ONE plan task inside its owned paths, self-verifies | Yes |
@@ -21,13 +19,12 @@ Claude routes work by `description`, so descriptions are written as trigger rule
 
 ```
 you / main session
-   └─ (optional) brainstorm → options + recommendation
    └─ spec-creator → specs/<date>-<slug>/spec.md  (human approves)
-         └─ implementation-planner → plan.md        (optional cross-model review; human approves)
+         └─ implementation-planner → plan.md        (human approves)
                └─ /run-plan → N× implementer (parallel by owned paths)
                      └─ architecture-reviewer ∥ plan-verifier (∥ security-reviewer) → bounded fix loop
                            └─ verification.md + /pr-self-review → push
-                                 └─ /workflow-retro → cost-report.md, /engineering-insights
+                                 └─ /engineering-insights
 ```
 
 The pipeline mirrors Claude Code's **Explore → Plan → Implement → Commit** loop: planning is
@@ -39,9 +36,10 @@ read-only, implementers run in parallel, review is a separate fresh-context step
 - Review rules now come from `AGENTS.md` → *Invariants* instead of server/client architecture docs.
 - Specs, plans and verification live together in `specs/YYYY-MM-DD-<slug>/` (dev-digest's real
   practice), not in `docs/plans/`.
-- `doc-writer` is not ported yet.
+- Not ported, as more than a 5-day demo needs: `doc-writer`, `researcher`, `brainstorm` (use the
+  built-in `Explore` agent), `/workflow-retro`, cost and cross-model review reports, and the
+  harness evals that measured the agents themselves (product evals live in `app/evals/`).
 
 ## Adding a new agent
 1. Create `<name>.md` here with frontmatter.
 2. Write the `description` as a trigger rule.
-3. Add a quality case under `evals/agents/<name>/` so a change to the agent is measured.
