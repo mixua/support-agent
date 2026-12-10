@@ -1,0 +1,14 @@
+node_modules/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+.env
+.env.local
+.DS_Store
+.idea/
+*.log
+.pnpm-store/
+
+# pr-self-review local gate state
+.pr-self-review.json
