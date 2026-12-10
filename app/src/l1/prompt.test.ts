@@ -33,6 +33,15 @@ describe("L1 prompt (AC-14)", () => {
     expect(p.user).toContain("zqx-customer-text");
   });
 
+  it("tells the model to classify the latest message, history only as context (topic switch)", () => {
+    const p = buildL1Prompt({ domainName: "X", routing: domain.routing, packet: packet("New topic") });
+    expect(p.system).toMatch(/Classify the LATEST message in <customer_message>/);
+    expect(p.system).toMatch(/new topic wins/);
+    expect(p.system).toMatch(/short follow-up .* continues the topic it refers to/);
+    expect(p.user.indexOf("<history>")).toBeLessThan(p.user.indexOf("<customer_message>"));
+    expect(p.user.split("<customer_message>")[1]).toContain("New topic");
+  });
+
   it("keeps within the budget on a very long message", () => {
     const p = buildL1Prompt({ domainName: "X", routing: domain.routing, packet: packet("word ".repeat(5000)) });
     expect((p.system + p.user).length / 4).toBeLessThanOrEqual(3000);

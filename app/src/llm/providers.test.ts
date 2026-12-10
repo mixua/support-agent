@@ -80,4 +80,19 @@ describe("LLM providers", () => {
     expect(await ask("The viewer shows an error")).toMatchObject({ category: "technical" });
     expect(await ask("I want a person")).toMatchObject({ category: "general" });
   });
+
+  it("offline stand-in classifies the latest message; earlier turns only fill in a bare request for a person", async () => {
+    const categories = [
+      { id: "orders", offlineHints: ["order", "delivery", "late", "printed"] },
+      { id: "technical", offlineHints: ["error", "page", "502"] },
+      { id: "general", offlineHints: [] },
+    ];
+    const ask = async (customerTexts: string[]) =>
+      JSON.parse((await new OfflineProvider().complete({ ...req, context: { task: "l1_classify", message: customerTexts.at(-1)!, customerTexts, categories, fallback: "general" } })).text);
+    const orderTalk = ["Where is my order?", "My printed order is late, when is the delivery?"];
+    // Regression: four order words earlier used to outvote the three error words of the new topic.
+    expect(await ask([...orderTalk, "The page shows error 502. Can a person look at it?"])).toMatchObject({ category: "technical" });
+    expect(await ask([...orderTalk, "Can I talk to a person?"])).toMatchObject({ category: "orders" });
+    expect(await ask(["Hello", "A person please"])).toMatchObject({ category: "general" });
+  });
 });

@@ -52,6 +52,21 @@ exist, each module gets its own `INSIGHTS.md` and this file keeps only cross-cut
   `model` input, 1 run (~$0.005-0.015). `gemini-3.1-flash-lite` meets every gate but always answers
   `l1-gap-seat-transfer` from kb-013 instead of handing off; a stricter L0 rule 2 did not change that.
 
+- 2026-12-10 (L1 topic drift): `ClassifyContext.customerTexts` holds every customer turn. Scoring them
+  all at once let earlier order talk outvote a new "error 502" message in one web-demo conversation
+  (ticket went to Orders). The offline stand-in now scores the latest message and reads earlier turns,
+  newest first, only when it names no topic (`app/src/llm/offline.ts` › `classify`); the real-model
+  prompt says the same (`l1-v2`, rules 2-3). Multi-turn cases live in their own set
+  (`evals/cases/l1-conversation.v1.json`) so `l1.v1` stays comparable with its live baseline.
+
 ## Session Notes
 
 ## Open Questions
+
+- 2026-12-10 (review of the L1 topic-drift fix): "latest message wins" in the offline stand-in has a
+  known cost: a short follow-up with one incidental keyword re-routes an open ticket, e.g. "Yes, I paid
+  for it already. A person please." after a PDF-viewer error goes to Billing, and "Still broken pages"
+  after a damaged parcel goes to Technical (`app/src/llm/offline.ts` › `classify`). Keyword thresholds
+  only trade this for missed one-keyword topic switches, so it was left as is; the real-model prompt
+  (`l1-v2` rule 2) tells the model that a short follow-up continues the topic it refers to. Do not add
+  such follow-ups to the offline-gated eval sets.
