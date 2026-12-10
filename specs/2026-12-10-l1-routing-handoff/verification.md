@@ -4,7 +4,7 @@
   Reviews: `architecture-reviewer` (0 critical/high, 3 medium) and `security-reviewer` (1 low);
   all medium/low findings fixed or recorded below, then amend 1 (AC-22..AC-25).
 - **Branch:** `claude/project-thread-tw5qqg` · spec `f72019d` and plan `ede257a` committed before code.
-- **Tests:** `cd app && pnpm test` → 87 passed · `pnpm typecheck` → pass.
+- **Tests:** `cd app && pnpm test` → 89 passed · `pnpm typecheck` → pass.
 - **Evals (offline stand-in):** `l1` v1 (L0 → L1, 15 cases): routing 12/12 · human request → person
   5/5 · false escalations 0/3 · tickets complete 12/12 · all checks 15/15; baseline
   `l1.v1.offline.json` committed. `l0` v1 unchanged: 14/14, gates vs its baseline ok (AC-20).
@@ -52,3 +52,13 @@
 - The L1 prompt budget loop stops at a 1,500-character message even if a much larger routing table
   would push the prompt over 3,000 tokens; not reachable with the current table.
 - `packet.summary` still quotes customer text (masked); L2 must treat it as untrusted before any prompt.
+
+## Independent review (PR 3)
+- A repeat handoff on a new topic now moves the open ticket to the new queue (`routed` event), so
+  the ticket's queue, the latest packet and the customer's reply name the same team; a reclassification
+  to the fallback category (`general`, e.g. "a person, please") keeps the ticket where it is.
+  `l1.test.ts` › *AC-12: a repeat handoff on a new topic moves the open ticket*.
+- The classifier keeps a valid category when the optional fields are odd (`summary: null`,
+  `confidence: "0.8"`) instead of falling back to `general`. `l1.test.ts` › *keeps a valid category*.
+- Live run (CI `eval-live`, Haiku 4.5, 2 runs): `l1` v1 routing 24/24, human request → person 10/10,
+  false escalations 0/6, tickets complete 24/24; `l0` v1 unchanged vs its baseline.

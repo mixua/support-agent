@@ -184,6 +184,7 @@ export class L1Agent {
       queue: category.queue,
       packets: [l0, packet],
       routedNote: `${category.queueLabel} (${category.id}), priority ${priority}, reason ${l0.reason}`,
+      reroute: category.id !== routing.fallback,
     });
     return { ticket, packet, category, created, call };
   }

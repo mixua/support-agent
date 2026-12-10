@@ -181,6 +181,29 @@ describe("L1 ticket and packet", () => {
     expect(a.ticket!.packets).toHaveLength(4);
   });
 
+  it("AC-12: a repeat handoff on a new topic moves the open ticket; a bare request for a person does not", async () => {
+    let cat = "technical";
+    const env = setupSupport(() => noAnswer(), () => classified(cat));
+    const a = await env.pipeline.handle({ customerId: "cust-001", message: "Error 502 at checkout", conversationId: "c" });
+    cat = "billing";
+    const b = await env.pipeline.handle({ customerId: "cust-001", message: "And I was charged twice", conversationId: "c" });
+    expect(b.ticket!.id).toBe(a.ticket!.id);
+    expect(b.ticket!.queue).toBe("billing");
+    expect(b.reply).toContain("Billing team");
+    expect(b.ticket!.events.at(-1)).toMatchObject({ action: "routed", actor: "ai:L1" });
+    cat = "general";
+    const c = await env.pipeline.handle({ customerId: "cust-001", message: "A person please", conversationId: "c" });
+    expect(c.ticket!.queue).toBe("billing");
+    expect(c.reply).toContain("Billing team");
+  });
+
+  it("keeps a valid category when optional fields are odd (null summary, string confidence)", async () => {
+    const env = setupSupport(() => noAnswer(), () => ({ category: "technical", summary: null, confidence: "0.8" }));
+    const r = await env.pipeline.handle({ customerId: null, message: "Viewer error" });
+    expect(r.ticket?.queue).toBe("technical");
+    expect(r.handoff?.stepsTried.find((s) => s.step === "classify")?.outcome).toBe("ok");
+  });
+
   it("AC-13: ticket calls are audited; a non-test ticket store is refused", async () => {
     const env = setupSupport(() => noAnswer(), () => classified("technical"));
     await env.pipeline.handle({ customerId: "cust-001", message: "Error", conversationId: "c" });
