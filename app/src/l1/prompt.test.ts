@@ -37,6 +37,7 @@ describe("L1 prompt (AC-14)", () => {
     const p = buildL1Prompt({ domainName: "X", routing: domain.routing, packet: packet("New topic") });
     expect(p.system).toMatch(/Classify the LATEST message in <customer_message>/);
     expect(p.system).toMatch(/new topic wins/);
+    expect(p.system).toMatch(/short follow-up .* continues the topic it refers to/);
     expect(p.user.indexOf("<history>")).toBeLessThan(p.user.indexOf("<customer_message>"));
     expect(p.user.split("<customer_message>")[1]).toContain("New topic");
   });

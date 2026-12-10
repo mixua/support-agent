@@ -62,3 +62,11 @@ exist, each module gets its own `INSIGHTS.md` and this file keeps only cross-cut
 ## Session Notes
 
 ## Open Questions
+
+- 2026-12-10 (review of the L1 topic-drift fix): "latest message wins" in the offline stand-in has a
+  known cost: a short follow-up with one incidental keyword re-routes an open ticket, e.g. "Yes, I paid
+  for it already. A person please." after a PDF-viewer error goes to Billing, and "Still broken pages"
+  after a damaged parcel goes to Technical (`app/src/llm/offline.ts` › `classify`). Keyword thresholds
+  only trade this for missed one-keyword topic switches, so it was left as is; the real-model prompt
+  (`l1-v2` rule 2) tells the model that a short follow-up continues the topic it refers to. Do not add
+  such follow-ups to the offline-gated eval sets.
