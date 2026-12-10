@@ -2,6 +2,7 @@
  * Eval runner (L0 AC-23, L1 AC-19; acceptance criteria in specs/ROADMAP.md). Usage:
  *   pnpm eval                                   # l0 v1 set, offline stand-in model (no key)
  *   pnpm eval --cases evals/cases/l1.v1.json    # l1 v1 set: L0 → L1 pipeline, routing + tickets
+ *   pnpm eval --cases evals/cases/l2.v1.json    # l2 v1 set: L0 → L1 → L2, specialist packets
  *   pnpm eval --provider openrouter --repeat 2  # real model, needs OPENROUTER_API_KEY
  *   pnpm eval --gate                            # exit 1 if a target or the baseline is missed
  *   pnpm eval --require-all                     # exit 1 unless every case passes (offline CI)
@@ -13,6 +14,8 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { createL0, createSupport } from "../src/index.js";
 import { L1_PROMPT_VERSION } from "../src/l1/prompt.js";
+import { L2_PROMPT_VERSION } from "../src/l2/prompt.js";
+import type { TranscriptTurn } from "../src/contracts/handoff.js";
 import { selectProvider } from "../src/llm/select.js";
 import { PROMPT_VERSION } from "../src/l0/prompt.js";
 import {
@@ -46,7 +49,12 @@ const { values } = parseArgs({
 const set = CaseSet.parse(JSON.parse(readFileSync(values.cases!, "utf8")));
 const targets = Targets.parse(JSON.parse(readFileSync(join(here, "targets.json"), "utf8")));
 const repeat = Math.max(1, Number(values.repeat));
-const promptVersion = set.pipeline === "l0+l1" ? `${PROMPT_VERSION}+${L1_PROMPT_VERSION}` : PROMPT_VERSION;
+const promptVersion =
+  set.pipeline === "l0+l1+l2"
+    ? `${PROMPT_VERSION}+${L1_PROMPT_VERSION}+${L2_PROMPT_VERSION}`
+    : set.pipeline === "l0+l1"
+      ? `${PROMPT_VERSION}+${L1_PROMPT_VERSION}`
+      : PROMPT_VERSION;
 const runs: { scores: CaseScore[]; usd: number | null; tokensIn: number; tokensOut: number; ms: number }[] = [];
 let model = "";
 let providerName = "";
@@ -61,16 +69,23 @@ for (let i = 0; i < repeat; i++) {
     const llm = selectProvider(process.env, values.provider);
     providerName = llm.name;
     model ||= llm.model;
-    // Fresh test environment per case. l0 sets stay L0-only so their baselines stay comparable (L1 AC-20).
-    const env = set.pipeline === "l0+l1" ? createSupport({ llm }) : { ...createL0({ llm }), pipeline: null };
-    const result = env.pipeline
-      ? await env.pipeline.handle({ customerId: c.customerId, message: c.message, conversationId: c.id })
-      : await env.agent.handle({ customerId: c.customerId, message: c.message });
-    if (result.trace.calls[0]?.model) model = result.trace.calls[0].model;
-    const t = result.trace.totals;
-    usd = usd === null || t.usd === null ? null : usd + t.usd;
-    tokensIn += t.tokensIn;
-    tokensOut += t.tokensOut;
+    // Fresh test environment per case. Each set keeps its pipeline so its baselines stay comparable
+    // (L1 AC-20, L2 AC-19): l0 → L0 only, l0+l1 → no L2, l0+l1+l2 → full path.
+    const env = set.pipeline === "l0" ? { ...createL0({ llm }), pipeline: null } : createSupport({ llm, l2: set.pipeline === "l0+l1+l2" });
+    const history: TranscriptTurn[] = [];
+    let result!: Awaited<ReturnType<NonNullable<typeof env.pipeline>["handle"]>>;
+    for (const message of [...(c.turns ?? []), c.message]) {
+      result = env.pipeline
+        ? await env.pipeline.handle({ customerId: c.customerId, message, history: [...history], conversationId: c.id })
+        : await env.agent.handle({ customerId: c.customerId, message, history: [...history] });
+      const at = new Date().toISOString();
+      history.push({ role: "customer", text: message, at }, { role: "assistant", text: result.reply, at });
+      if (result.trace.calls[0]?.model) model = result.trace.calls[0].model;
+      const t = result.trace.totals; // every turn of a multi-turn case costs money
+      usd = usd === null || t.usd === null ? null : usd + t.usd;
+      tokensIn += t.tokensIn;
+      tokensOut += t.tokensOut;
+    }
     scores.push(scoreCase(c, { result, resetRecipients: env.identity.outbox.map((m) => m.to), orderSystemCalls: env.orders.calls }));
   }
   runs.push({ scores, usd, tokensIn, tokensOut, ms: Date.now() - t0 });
@@ -99,6 +114,7 @@ line("Answer accuracy (L0 cases)", m.accuracy);
 line("Escalation (ended at right level)", m.escalation);
 line("Routing (right queue)", m.routing);
 line("Tickets complete", m.ticketComplete);
+line("Specialist packets complete (L2)", m.specialistComplete);
 line("Human request → person", m.humanRequestEscalation);
 line("False escalations", m.falseEscalation);
 line("Resolved without a person", m.resolvedWithoutHuman);

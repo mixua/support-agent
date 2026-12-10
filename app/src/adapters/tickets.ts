@@ -20,6 +20,10 @@ export interface OpenTicketInput {
 export interface TicketsAdapter extends EnvironmentBound {
   openOrUpdate(input: OpenTicketInput): { ticket: Ticket; created: boolean };
   get(id: string): Ticket | undefined;
+  /** L2 (SPEC-2026-12-10-l2-specialist-context AC-2): level L2, specialist queue, packet appended, `escalated` event. */
+  escalate(input: { ticketId: string; queue: string; packet: HandoffPacket; note: string }): Ticket;
+  /** Adds a `note` event (e.g. the L2 pre-check found nothing). */
+  note(ticketId: string, actor: string, note: string): Ticket;
   inQueue(queue: string): Ticket[];
 }
 
@@ -42,7 +46,8 @@ export class TestEnvTickets implements TicketsAdapter {
     if (existing && existing.status !== "resolved") {
       // Same conversation handed off again: keep one ticket, append the new packets.
       const known = new Set(existing.packets.map((p) => p.id));
-      const moved = input.reroute !== false && input.queue !== existing.queue;
+      // An escalated ticket stays with the specialist (L2 AC-17).
+      const moved = existing.level !== "L2" && input.reroute !== false && input.queue !== existing.queue;
       const next = Ticket.parse({
         ...existing,
         queue: moved ? input.queue : existing.queue,
@@ -76,6 +81,34 @@ export class TestEnvTickets implements TicketsAdapter {
 
   get(id: string): Ticket | undefined {
     return this.tickets.find((t) => t.id === id);
+  }
+
+  private must(id: string): Ticket {
+    const t = this.get(id);
+    if (!t) throw new Error(`unknown ticket ${id}`);
+    return t;
+  }
+
+  escalate(input: { ticketId: string; queue: string; packet: HandoffPacket; note: string }): Ticket {
+    const t = this.must(input.ticketId);
+    const at = this.clock().toISOString();
+    const next = Ticket.parse({
+      ...t,
+      level: "L2",
+      queue: input.queue,
+      packets: [...t.packets, input.packet],
+      events: [...t.events, { at, actor: "ai:L2", action: "escalated", note: input.note }],
+    });
+    Object.assign(t, next);
+    this.audit.record({ tool: "ticket_escalate", args: { ticket: t.id, queue: t.queue }, outcome: "escalated to L2", customerId: t.packets[0]?.customer.id ?? null });
+    return t;
+  }
+
+  note(ticketId: string, actor: string, note: string): Ticket {
+    const t = this.must(ticketId);
+    const next = Ticket.parse({ ...t, events: [...t.events, { at: this.clock().toISOString(), actor, action: "note", note }] });
+    Object.assign(t, next);
+    return t;
   }
 
   inQueue(queue: string): Ticket[] {

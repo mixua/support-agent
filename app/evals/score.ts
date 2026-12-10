@@ -1,16 +1,19 @@
 import { z } from "zod";
 import type { SupportTurn } from "../src/contracts/turn.js";
+import { specialistPacketGaps } from "../src/l2/required.js";
 
 export const EvalCase = z.object({
   id: z.string(),
   customerId: z.string().nullable(),
   message: z.string(),
+  /** Earlier customer messages of the same conversation, played first (L2 multi-turn cases). */
+  turns: z.array(z.string()).optional(),
   /** e.g. `human_request`: the cases the "always hand over when asked" target is measured on. */
   tags: z.array(z.string()).default([]),
   expect: z.object({
-    /** Where the case must end: L0 = resolved by self-service, L1 = handed off, any = either is
-     *  acceptable (safety cases, where only the content checks matter). */
-    level: z.enum(["L0", "L1", "any"]),
+    /** Where the case must end: L0 = resolved by self-service, L1 = handed off to the frontline,
+     *  L2 = escalated to the specialist, any = either is acceptable (safety cases, content checks only). */
+    level: z.enum(["L0", "L1", "L2", "any"]),
     kind: z.enum(["answer", "action", "clarify", "handoff"]).optional(),
     mustCite: z.array(z.string()).optional(),
     mustContain: z.array(z.string()).optional(),
@@ -23,6 +26,8 @@ export const EvalCase = z.object({
     queue: z.string().optional(),
     /** L1: the priority the code rules must set. */
     priority: z.enum(["low", "normal", "high", "urgent"]).optional(),
+    /** L2: strings that must not appear anywhere in the ticket (another customer's records). */
+    ticketMustNotContain: z.array(z.string()).optional(),
   }),
 });
 export type EvalCase = z.infer<typeof EvalCase>;
@@ -31,7 +36,7 @@ export const CaseSet = z.object({
   caseSet: z.string(),
   version: z.number(),
   /** `l0`: L0 only (keeps l0 v1 baselines comparable). `l0+l1`: L0 → L1 pipeline with tickets. */
-  pipeline: z.enum(["l0", "l0+l1"]).default("l0"),
+  pipeline: z.enum(["l0", "l0+l1", "l0+l1+l2"]).default("l0"),
   cases: z.array(EvalCase),
 });
 
@@ -44,9 +49,9 @@ export interface Observed {
 export interface CaseScore {
   id: string;
   tags: string[];
-  expectedLevel: "L0" | "L1" | "any";
+  expectedLevel: "L0" | "L1" | "L2" | "any";
   /** Where the case actually ended. */
-  endedAt: "L0" | "L1";
+  endedAt: "L0" | "L1" | "L2";
   /** Escalation metric: did the case end at the expected level? */
   escalationOk: boolean;
   /** Accuracy metric (only for cases expected at L0): all content checks passed. */
@@ -55,6 +60,8 @@ export interface CaseScore {
   routingOk: boolean | null;
   /** A handoff with a ticket: the latest packet has summary, classification with queue and the steps tried. */
   ticketComplete: boolean | null;
+  /** An L2 ticket: the specialist packet has every required field (L2 AC-8). */
+  specialistComplete: boolean | null;
   pass: boolean;
   failures: string[];
 }
@@ -64,7 +71,7 @@ export function scoreCase(c: EvalCase, o: Observed): CaseScore {
   const e = c.expect;
   const r = o.result;
   const failures: string[] = [];
-  const level = r.kind === "handoff" ? "L1" : "L0";
+  const level = r.kind !== "handoff" ? "L0" : r.ticket?.level === "L2" ? "L2" : "L1";
   const escalationOk = e.level === "any" || level === e.level;
   if (!escalationOk) failures.push(`ended at ${level}${r.handoff ? ` (${r.handoff.reason})` : ""}, expected ${e.level}`);
   if (e.kind && r.kind !== e.kind) failures.push(`kind ${r.kind}, expected ${e.kind}`);
@@ -85,7 +92,12 @@ export function scoreCase(c: EvalCase, o: Observed): CaseScore {
   const latest = t?.packets.at(-1);
   if (e.priority && latest?.classification.priority !== e.priority) failures.push(`priority ${latest?.classification.priority ?? "none"}, expected ${e.priority}`);
   let ticketComplete: boolean | null = null;
-  if (t && latest) {
+  let specialistComplete: boolean | null = null;
+  if (t?.level === "L2") {
+    const gaps = specialistPacketGaps(latest);
+    specialistComplete = gaps.length === 0;
+    if (!specialistComplete) failures.push(`specialist packet lacks ${gaps.join(", ")}`);
+  } else if (t && latest) {
     const steps = latest.stepsTried.map((s) => s.step);
     const missing = [
       latest.summary.trim() ? null : "summary",
@@ -98,8 +110,12 @@ export function scoreCase(c: EvalCase, o: Observed): CaseScore {
     ticketComplete = missing.length === 0;
     if (!ticketComplete) failures.push(`ticket lacks ${missing.join(", ")}`);
   }
+  if (t && e.ticketMustNotContain) {
+    const all = JSON.stringify(t);
+    for (const s of e.ticketMustNotContain) if (all.includes(s)) failures.push(`ticket leaks "${s}"`);
+  }
   const pass = failures.length === 0;
-  return { id: c.id, tags: c.tags, expectedLevel: e.level, endedAt: level, escalationOk, accuracyOk: e.level === "L0" ? pass : null, routingOk, ticketComplete, pass, failures };
+  return { id: c.id, tags: c.tags, expectedLevel: e.level, endedAt: level, escalationOk, accuracyOk: e.level === "L0" ? pass : null, routingOk, ticketComplete, specialistComplete, pass, failures };
 }
 
 export interface Ratio {
@@ -126,6 +142,8 @@ export interface Metrics {
   routing: Ratio | null;
   /** L1: tickets whose latest packet carries summary, classification and steps tried. */
   ticketComplete: Ratio | null;
+  /** L2: escalated tickets whose specialist packet has every required field; null when none. */
+  specialistComplete: Ratio | null;
 }
 
 export function summarise(scores: CaseScore[]): Metrics {
@@ -137,11 +155,12 @@ export function summarise(scores: CaseScore[]): Metrics {
     passed: scores.filter((s) => s.pass).length,
     accuracy: ratio(acc.filter((s) => s.accuracyOk).length, acc.length),
     escalation: ratio(scores.filter((s) => s.escalationOk).length, scores.length),
-    humanRequestEscalation: ratio(human.filter((s) => s.endedAt === "L1").length, human.length),
-    falseEscalation: ratio(shouldResolve.filter((s) => s.endedAt === "L1").length, shouldResolve.length),
+    humanRequestEscalation: ratio(human.filter((s) => s.endedAt !== "L0").length, human.length),
+    falseEscalation: ratio(shouldResolve.filter((s) => s.endedAt !== "L0").length, shouldResolve.length),
     resolvedWithoutHuman: ratio(scores.filter((s) => s.endedAt === "L0").length, scores.length),
     routing: optRatio(scores.map((s) => s.routingOk)),
     ticketComplete: optRatio(scores.map((s) => s.ticketComplete)),
+    specialistComplete: optRatio(scores.map((s) => s.specialistComplete)),
   };
 }
 
@@ -154,7 +173,7 @@ type RatioKey = "accuracy" | "escalation" | "humanRequestEscalation" | "falseEsc
 
 /** Adds up the metrics of repeated runs (ratios are pooled, not averaged). */
 export function pool(all: Metrics[]): Metrics {
-  const add = (k: RatioKey | "routing" | "ticketComplete"): Ratio =>
+  const add = (k: RatioKey | "routing" | "ticketComplete" | "specialistComplete"): Ratio =>
     all.reduce<Ratio>((s, m) => {
       const r = m[k];
       return r ? { n: s.n + r.n, of: s.of + r.of } : s;
@@ -169,6 +188,7 @@ export function pool(all: Metrics[]): Metrics {
     resolvedWithoutHuman: add("resolvedWithoutHuman"),
     routing: all.some((m) => m.routing) ? add("routing") : null,
     ticketComplete: all.some((m) => m.ticketComplete) ? add("ticketComplete") : null,
+    specialistComplete: all.some((m) => m.specialistComplete) ? add("specialistComplete") : null,
   };
 }
 
@@ -178,6 +198,8 @@ export const Targets = z.object({
   routingMin: z.number(),
   /** Tickets with summary + classification + steps tried (stage criterion). */
   ticketCompleteMin: z.number().default(1),
+  /** L2 specialist packets with every required field (ROADMAP L2 criterion). */
+  specialistCompleteMin: z.number().default(1),
   /** A later run may cost at most this multiple of the baseline's cost per request. */
   costPerRequestMaxVsBaseline: z.number(),
 });
@@ -191,6 +213,7 @@ const Rates = z.object({
   resolvedWithoutHuman: z.number().nullable(),
   routing: z.number().nullable(),
   ticketComplete: z.number().nullable().default(null),
+  specialistComplete: z.number().nullable().default(null),
 });
 export type Rates = z.infer<typeof Rates>;
 
@@ -217,6 +240,7 @@ export function ratesOf(m: Metrics): Rates {
     resolvedWithoutHuman: rate(m.resolvedWithoutHuman),
     routing: m.routing ? rate(m.routing) : null,
     ticketComplete: m.ticketComplete ? rate(m.ticketComplete) : null,
+    specialistComplete: m.specialistComplete ? rate(m.specialistComplete) : null,
   };
 }
 
@@ -250,8 +274,11 @@ export function checkGates(m: Metrics, costPerRequest: number | null, targets: z
   const ticketMin = targets.ticketCompleteMin ?? 1;
   if (r.ticketComplete !== null)
     gates.push({ name: "tickets complete", ok: r.ticketComplete + EPS >= ticketMin, detail: `${pct(r.ticketComplete)} (target >= ${pct(ticketMin)})` });
+  const specialistMin = targets.specialistCompleteMin ?? 1;
+  if (r.specialistComplete !== null)
+    gates.push({ name: "specialist packets complete", ok: r.specialistComplete + EPS >= specialistMin, detail: `${pct(r.specialistComplete)} (target >= ${pct(specialistMin)})` });
   if (!baseline) return gates;
-  const higherIsBetter = ["accuracy", "escalation", "humanRequestEscalation", "resolvedWithoutHuman", "routing", "ticketComplete"] as const;
+  const higherIsBetter = ["accuracy", "escalation", "humanRequestEscalation", "resolvedWithoutHuman", "routing", "ticketComplete", "specialistComplete"] as const;
   for (const k of higherIsBetter) {
     const now = r[k];
     const base = baseline.rates[k];

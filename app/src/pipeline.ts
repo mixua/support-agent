@@ -3,6 +3,8 @@ import type { L0Agent, TurnInput } from "./l0/agent.js";
 import type { L1Agent } from "./l1/agent.js";
 import type { Domain } from "./domain/load.js";
 import { handoverReply } from "./l1/replies.js";
+import type { L2Agent } from "./l2/agent.js";
+import { specialistReply } from "./l2/replies.js";
 
 export type { SupportTurn };
 
@@ -26,9 +28,12 @@ function addCall(trace: Trace, call: Trace["calls"][number]): Trace {
   };
 }
 
-/** L0 → L1: L0 answers what it can; every L0 handoff is classified, routed and ticketed. */
+/**
+ * L0 → L1 → L2: L0 answers what it can; every L0 handoff is classified, routed and ticketed; a
+ * ticket whose records show an anomaly escalates to the specialist (L2, optional).
+ */
 export class SupportPipeline {
-  constructor(private l0: L0Agent, private l1: L1Agent, private domain: Domain) {}
+  constructor(private l0: L0Agent, private l1: L1Agent, private domain: Domain, private l2: L2Agent | null = null) {}
 
   async handle(input: SupportInput): Promise<SupportTurn> {
     const turn = await this.l0.handle(input);
@@ -42,10 +47,29 @@ export class SupportPipeline {
       const note = `L1 failed: ${err instanceof Error ? err.message.slice(0, 160) : "error"}`;
       return { ...turn, handoff: { ...turn.handoff, openQuestions: [...turn.handoff.openQuestions, note] } };
     }
-    const team = this.domain.routing.categories.find((c) => c.queue === r.ticket.queue)?.queueLabel ?? r.category.queueLabel;
+    const customerAsked = r.packet.reason === "customer_requested";
+    if (this.l2) {
+      try {
+        const r2 = await this.l2.handle({ ticket: r.ticket, packet: r.packet });
+        if (r2.escalated)
+          return {
+            ...turn,
+            reply: specialistReply({ ticketId: r2.ticket.id, team: r2.queueLabel, hours: this.domain.info.supportHours, customerAsked }), // L2 AC-12
+            handoff: r2.packet,
+            ticket: r2.ticket,
+            trace: addCall(addCall(turn.trace, r.call), r2.call), // L2 AC-16
+          };
+      } catch {
+        // L2 AC-13: the L1 ticket and reply stand (L2Agent already noted the failure on the ticket).
+      }
+    }
+    const team =
+      r.ticket.level === "L2"
+        ? (this.domain.routing.specialist?.queueLabel ?? r.category.queueLabel)
+        : (this.domain.routing.categories.find((c) => c.queue === r.ticket.queue)?.queueLabel ?? r.category.queueLabel);
     return {
       ...turn,
-      reply: handoverReply({ ticketId: r.ticket.id, team, hours: this.domain.info.supportHours, customerAsked: r.packet.reason === "customer_requested" }),
+      reply: handoverReply({ ticketId: r.ticket.id, team, hours: this.domain.info.supportHours, customerAsked }),
       handoff: r.packet,
       ticket: r.ticket,
       trace: addCall(turn.trace, r.call), // AC-16

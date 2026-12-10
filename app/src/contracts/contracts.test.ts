@@ -26,6 +26,23 @@ describe("handoff contract", () => {
     expect(packet.aiCost).toEqual({ calls: 1, tokensIn: 900, tokensOut: 60, usd: 0.001 });
   });
 
+  it("L2 AC-7: a packet to L2 needs an investigation whose refs exist in the evidence", () => {
+    const toL2 = { ...packet, from: "L1", to: "L2", reason: "complex_issue" };
+    expect(HandoffPacket.safeParse(toL2).success).toBe(false);
+    const investigation = {
+      scope: { ordersChecked: ["ORD-1"], systems: ["payments"] },
+      findings: [{ kind: "duplicate_charge", title: "ORD-1 charged twice", refs: ["ORD-1"] }],
+      timeline: [{ at: "2026-12-09", event: "placed", ref: "ORD-1" }],
+      ruledOut: [],
+      hypotheses: [{ text: "double submit", refs: ["ORD-1"], likelihood: "high", by: "rules" }],
+      nextSteps: [{ text: "refund", refs: ["ORD-1"] }],
+      brief: null,
+    };
+    const evidence = [{ kind: "system_record", ref: "ORD-1", excerpt: "order" }];
+    expect(HandoffPacket.safeParse({ ...toL2, evidence, investigation }).success).toBe(true);
+    expect(HandoffPacket.safeParse({ ...toL2, evidence: [], investigation }).success).toBe(false);
+  });
+
   it("rejects an unmasked e-mail", () => {
     const bad = { ...packet, customer: { ...packet.customer, emailMasked: "jane.carter@example.com" } };
     expect(HandoffPacket.safeParse(bad).success).toBe(false);

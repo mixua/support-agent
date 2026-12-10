@@ -1,4 +1,4 @@
-import type { ClassifyContext, LLMProvider, LLMRequest, LLMResponse, TurnContext } from "./provider.js";
+import type { BriefContext, ClassifyContext, LLMProvider, LLMRequest, LLMResponse, TurnContext } from "./provider.js";
 import { approxTokens } from "./provider.js";
 import { tokenize } from "../kb/search.js";
 
@@ -15,7 +15,7 @@ export class OfflineProvider implements LLMProvider {
 
   async complete(req: LLMRequest): Promise<LLMResponse> {
     const ctx = req.context;
-    const out = ctx.task === "l1_classify" ? classify(ctx) : this.decide(req, ctx);
+    const out = ctx.task === "l1_classify" ? classify(ctx) : ctx.task === "l2_brief" ? brief(ctx) : this.decide(req, ctx);
     const text = JSON.stringify(out);
     return { text, model: this.model, tokensIn: approxTokens(req.system + req.user), tokensOut: approxTokens(text), usd: 0 };
   }
@@ -55,6 +55,11 @@ function classify(ctx: ClassifyContext) {
   }
   const need = ctx.message.replace(/\s+/g, " ").trim().slice(0, 160);
   return { category: best.id, summary: `Customer wrote: "${need}"`, confidence: best.score ? Math.min(0.9, 0.5 + 0.1 * best.score) : 0.4 };
+}
+
+/** L2 stand-in: a brief stitched from the code findings; adds no hypotheses of its own. */
+function brief(ctx: BriefContext) {
+  return { brief: `Records show: ${ctx.findings.join("; ")}. Most likely: ${ctx.hypotheses[0] ?? "see findings"}`.slice(0, 600), hypotheses: [] };
 }
 
 function coverage(question: string, a: { title: string; body: string }): number {

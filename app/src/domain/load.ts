@@ -54,14 +54,65 @@ export const RoutingCategory = z.object({
 });
 export type RoutingCategory = z.infer<typeof RoutingCategory>;
 
+/** L2 specialist team (SPEC-2026-12-10-l2-specialist-context): its queue and the categories it owns. */
+export const SpecialistConfig = z.object({
+  queue: z.string().min(1),
+  queueLabel: z.string().min(1),
+  categories: z.array(z.string()).min(1),
+});
+export type SpecialistConfig = z.infer<typeof SpecialistConfig>;
+
 export const RoutingTable = z
-  .object({ fallback: z.string(), categories: z.array(RoutingCategory).min(1) })
+  .object({ fallback: z.string(), categories: z.array(RoutingCategory).min(1), specialist: SpecialistConfig.optional() })
   .superRefine((t, ctx) => {
     const ids = t.categories.map((c) => c.id);
     if (new Set(ids).size !== ids.length) ctx.addIssue({ code: "custom", message: "duplicate category id" });
     if (!ids.includes(t.fallback)) ctx.addIssue({ code: "custom", message: `fallback "${t.fallback}" is not a category` });
+    for (const c of t.specialist?.categories ?? [])
+      if (!ids.includes(c)) ctx.addIssue({ code: "custom", message: `specialist category "${c}" is not a category` });
   });
 export type RoutingTable = z.infer<typeof RoutingTable>;
+
+/** Back-office records the L2 investigation reads (test environment only). Optional fixture. */
+export const Payment = z.object({
+  id: z.string(),
+  orderId: z.string(),
+  customerId: z.string(),
+  amount: z.number(),
+  currency: z.string(),
+  status: z.enum(["captured", "refunded", "failed", "pending"]),
+  at: z.string(),
+  /** Only what the ledger stores, e.g. "card ending 4242". */
+  method: z.string(),
+});
+export type Payment = z.infer<typeof Payment>;
+export const Licence = z.object({
+  id: z.string(),
+  orderId: z.string(),
+  customerId: z.string(),
+  sku: z.string(),
+  status: z.enum(["active", "revoked", "expired"]),
+  issuedAt: z.string(),
+  downloadsUsed: z.number().int(),
+  downloadsAllowed: z.number().int(),
+});
+export type Licence = z.infer<typeof Licence>;
+export const SystemEvent = z.object({
+  id: z.string(),
+  at: z.string(),
+  system: z.string(),
+  orderId: z.string().nullable(),
+  customerId: z.string(),
+  code: z.string(),
+  message: z.string(),
+});
+export type SystemEvent = z.infer<typeof SystemEvent>;
+export const Records = z.object({
+  payments: z.array(Payment).default([]),
+  licences: z.array(Licence).default([]),
+  events: z.array(SystemEvent).default([]),
+});
+export type Records = z.infer<typeof Records>;
 
 export interface Domain {
   folder: string;
@@ -70,6 +121,7 @@ export interface Domain {
   customers: Customer[];
   orders: Order[];
   routing: RoutingTable;
+  records: Records;
 }
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -119,9 +171,16 @@ export function loadDomain(name: string = process.env.DOMAIN ?? DEFAULT_DOMAIN):
   const customers = readJson(join(folder, "customers.json"), z.array(Customer));
   const orders = readJson(join(folder, "orders.json"), z.array(Order));
   const routing = readJson(join(folder, "routing.json"), RoutingTable);
+  const recordsPath = join(folder, "records.json");
+  const records = existsSync(recordsPath) ? readJson(recordsPath, Records) : Records.parse({});
   const custIds = new Set(customers.map((c) => c.id));
   for (const o of orders) {
     if (!custIds.has(o.customerId)) throw new Error(`Order ${o.id} references unknown customer ${o.customerId}`);
   }
-  return { folder, info, kb, customers, orders, routing };
+  const orderOwner = new Map(orders.map((o) => [o.id, o.customerId]));
+  for (const r of [...records.payments, ...records.licences, ...records.events]) {
+    if (!custIds.has(r.customerId)) throw new Error(`Record ${r.id} references unknown customer ${r.customerId}`);
+    if (r.orderId && orderOwner.get(r.orderId) !== r.customerId) throw new Error(`Record ${r.id}: order ${r.orderId} does not belong to ${r.customerId}`);
+  }
+  return { folder, info, kb, customers, orders, routing, records };
 }

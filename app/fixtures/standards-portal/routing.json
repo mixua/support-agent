@@ -22,5 +22,6 @@
     { "id": "general", "label": "General enquiry", "queue": "general", "queueLabel": "Customer Service team",
       "description": "Anything else, or a request for a person with no topic given.",
       "offlineHints": [] }
-  ]
+  ],
+  "specialist": { "queue": "l2-commerce", "queueLabel": "Order & Payment Specialists (L2)", "categories": ["billing", "technical", "orders"] }
 }
