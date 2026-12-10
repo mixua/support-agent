@@ -37,10 +37,13 @@ Spec: `SPEC-2026-12-10-l2-specialist-context` (AC-1..AC-20 + Amend 1) · Plan: `
   entries, 6 ruled-out causes, 2 rule hypotheses, 3 next steps (refund PAY-7782, re-provision
   ORD-1006, reply), `required fields missing: none`.
 
-## Real model
-No API key in the build session. CI `eval-live` runs `l2.v1` on `anthropic/claude-haiku-4.5`
-(2 runs, informational) and writes the candidate baseline; commit `l2.v1.openrouter.json` from the
-first green run. Escalation itself never depends on the model (code rules over records).
+## Real model (`anthropic/claude-haiku-4.5`, CI eval-live, 2 runs)
+- First run (70f7252): `l2-download-human` went to `licensing` ("licence not active" read as a
+  licensing topic) → routing 87.5 %. Fix: routing.json descriptions say download failures with
+  "licence not active" are technical, licensing is "not download errors".
+- Run 48576779310 (c10ecbb): l2 18/18, routing 16/16, specialist packets 6/6, human request → person
+  16/16, false escalations 0/2, $0.00214 per request. Committed as `l2.v1.openrouter.json`.
+  l0 (28/28) and l1 (30/30) unchanged vs their live baselines.
 
 ## Reviews
 Architecture, security and plan-verification agents reviewed the diff; findings fixed in Amend 1
