@@ -26,6 +26,17 @@ exist, each module gets its own `INSIGHTS.md` and this file keeps only cross-cut
   `resolvedWithoutHuman` in committed baselines is silently dropped and the new `selfServed` /
   `clarified` default to null (not compared) until a new baseline is committed. Keeping the old key
   would have compared two definitions and made every live run "worse than baseline".
+- 2026-12-10 (web demo): the offline stand-in resolves every model call in a microtask, so a whole
+  `runSuite` pass finishes inside one HTTP request; two concurrent requests never overlap and a
+  "one run at a time" (409) test cannot be made reliable without a slow fake runner
+  (`app/src/web/api.ts` › `evalRunning`). Same reason `pnpm eval` offline takes milliseconds.
+- 2026-12-10 (web demo): a localhost demo API is readable by any web page through DNS rebinding; CORS
+  and the JSON content-type check do not stop it. `app/src/web/api.ts` serves only loopback `Host`
+  names unless `HOST` is set; keep that check when adding routes.
+- 2026-12-10 (web review): on an escalated ticket `packets.at(-1)` is not the L2 packet: any later
+  customer message appends an L1 packet (normal priority, new reason). Views that read priority,
+  reason or summary from the last packet silently demote the case; use `specialistPacket(t)` for L2
+  tickets (`app/src/web/api.ts` › `currentPacket`, test in `web.test.ts` › Priya case).
 
 ## Session Notes
 
