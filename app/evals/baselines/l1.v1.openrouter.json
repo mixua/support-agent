@@ -3,20 +3,20 @@
   "version": 1,
   "provider": "openrouter",
   "model": "google/gemini-3.1-flash-lite",
-  "promptVersion": "l0-v1+l1-v1",
-  "source": "GitHub Actions run 48607400552 (eval-live, google/gemini-3.1-flash-lite, 2 runs)",
-  "recordedAt": "2026-12-10T17:44:40.496Z",
-  "runs": 2,
+  "promptVersion": "l0-v1+l1-v3",
+  "source": "GitHub Actions run 48634157779",
+  "recordedAt": "2026-12-10T20:00:13.823Z",
+  "runs": 3,
   "rates": {
-    "accuracy": 1,
-    "escalation": 0.9333333333333333,
+    "accuracy": 0.8888888888888888,
+    "escalation": 0.9111111111111111,
     "humanRequestEscalation": 1,
-    "falseEscalation": 0,
-    "selfServed": 0.26666666666666666,
+    "falseEscalation": 0.1111111111111111,
+    "selfServed": 0.24444444444444444,
     "clarified": 0,
     "routing": 0.9166666666666666,
     "ticketComplete": 1,
     "specialistComplete": null
   },
-  "costPerRequestUsd": 0.00032263333333333333
+  "costPerRequestUsd": 0.0003506277777777778
 }
