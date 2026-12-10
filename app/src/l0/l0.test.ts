@@ -52,6 +52,13 @@ describe("L0 — KB answers and grounding gate", () => {
     expect(r.handoff?.reason).toBe("no_grounded_answer");
     expect(r.handoff?.openQuestions.length).toBeGreaterThan(0);
   });
+
+  it("AC-4: an ungrounded handoff keeps the model's intent for L1 routing", async () => {
+    const env = setup(() => answer(null as unknown as string, [], "order_status"));
+    const r = ok(await env.agent.handle({ customerId: "cust-001", message: "My order arrived damaged" }));
+    expect(r.handoff?.reason).toBe("no_grounded_answer");
+    expect(r.handoff?.classification.intent).toBe("order_status");
+  });
 });
 
 describe("L0 — order status (test env)", () => {

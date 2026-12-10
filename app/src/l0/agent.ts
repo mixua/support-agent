@@ -179,7 +179,7 @@ export class L0Agent {
         outcome: "dropped",
         refs: gate.dropped,
       });
-      return handoff("no_grounded_answer", out.intent === "other" ? "other" : "kb_question", out.confidence); // AC-2, AC-4
+      return handoff("no_grounded_answer", out.intent, out.confidence); // AC-2, AC-4 (keep the model's intent for L1 routing)
     }
     steps.push({ step: "grounding_gate", detail: "answer cited supplied articles", outcome: "ok", refs: gate.kept });
     return done({ kind: "answer", intent: "kb_question", reply: out.answer!.trim(), citations: gate.kept }); // AC-1

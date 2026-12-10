@@ -9,13 +9,25 @@ A demo for a business audience of how a customer request moves through support l
 - **L2 · Specialist** — receives a complex case with enough context to continue the investigation.
 - **Evaluation** — a small, repeatable case set scored for answer accuracy, routing and escalation.
 
+## Run the demo
+Needs Node ≥ 22 and pnpm. No API key needed: without one the demo uses an offline stand-in model.
+
+```bash
+cd app && pnpm install && pnpm demo
+```
+
+With a real model: `OPENROUTER_API_KEY=… pnpm demo` (default `anthropic/claude-haiku-4.5`, override
+with `LLM_MODEL`). Chat yourself: `pnpm demo --interactive --as cust-001`. Eval report: `pnpm eval`.
+More in [`app/README.md`](app/README.md).
+
 ## Status
-Scaffold only: the planning process and agents are in place; product code starts
-with step 0 of [`specs/ROADMAP.md`](specs/ROADMAP.md).
+Built: foundation + **L0** ([spec](specs/2026-12-10-foundation-l0/spec.md)). Next: L1, L2, the eval
+report and the walkthrough — see [`specs/ROADMAP.md`](specs/ROADMAP.md).
 
 ## Where things are
 | Path | What |
 |---|---|
+| [`app/`](app/) | The support pipeline, domain fixtures and product evals |
 | [`AGENTS.md`](AGENTS.md) (`CLAUDE.md` → symlink) | Rules for humans and agents: levels, invariants, layout, commands |
 | [`specs/`](specs/) | Spec-Driven Development: one folder per feature with spec → plan → verification |
 | [`TESTING.md`](TESTING.md) | Testing and evaluation strategy |

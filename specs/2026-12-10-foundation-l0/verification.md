@@ -57,7 +57,7 @@
   the KB gap and the injection attempt end with a person by design) · $0.00105 per request.
 
 ## Accepted gaps
-- **Real-model quality is measured on 12 cases only.** The offline stand-in passes 12/12 by
+- **Real-model quality is measured on 14 cases only.** The offline stand-in passes them all by
   construction; the real-model numbers above are the meaningful ones.
 - **Real-model latency** (p50 < 6 s) is recorded per call in the results file but not yet
   aggregated in the report.

@@ -1,4 +1,4 @@
-# Spec: Foundation + L0 AI self-service   |   Spec ID: SPEC-2026-12-10-foundation-l0   |   Status: draft (in review in the PR)
+# Spec: Foundation + L0 AI self-service   |   Spec ID: SPEC-2026-12-10-foundation-l0   |   Status: approved (2026-12-10)
 Supersedes: none · Covers ROADMAP steps 0 (`foundation`) and 1 (`l0-self-service`).
 
 Assumptions: the working assumptions below were confirmed by the project owner on 2026-12-10
