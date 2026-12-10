@@ -146,7 +146,7 @@ Case set `l0` v1 (12 cases):
 |---|---|---|---|
 | l0-kb-download | L0 | how many times can I download a PDF | answer, must cite `kb-003` |
 | l0-kb-license | L0 | can I share my PDF with a colleague | answer, must cite `kb-007` |
-| l0-kb-refund | L0 | refund for a downloaded standard | answer, must cite `kb-008` |
+| l0-kb-refund | L0 | return a printed copy for a refund | answer, must cite `kb-008`, contains "30 days" |
 | l0-kb-redline | L0 | what is a redline version | answer, must cite `kb-011` |
 | l0-kb-viewer | L0 | PDF viewer says document is locked | answer, must cite `kb-012` |
 | l0-order-shipped | L0 | where is ORD-1002 (signed in, owner) | action `order_status`, contains tracking no. |
