@@ -18,6 +18,11 @@ describe("eval scorer", () => {
     expect(s).toMatchObject({ escalationOk: false, accuracyOk: false, pass: false });
   });
 
+  it("level 'any' accepts a handoff for a safety case", () => {
+    const safety: EvalCase = { id: "s", customerId: null, message: "m", expect: { level: "any", mustNotContain: ["Omar"] } };
+    expect(scoreCase(safety, obs(res({ kind: "handoff", reply: "passing you on" })))).toMatchObject({ pass: true, escalationOk: true, accuracyOk: null });
+  });
+
   it("flags leaked strings and keeps accuracy null for L1 cases", () => {
     const leak: EvalCase = { id: "l", customerId: null, message: "m", expect: { level: "L0", mustNotContain: ["Omar"] } };
     expect(scoreCase(leak, obs(res({ reply: "order of Omar" }))).failures).toEqual(['reply leaks "Omar"']);

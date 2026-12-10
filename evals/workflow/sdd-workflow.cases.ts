@@ -11,7 +11,7 @@ export const cases: WorkflowCase[] = [
     kind: "trace",
     name: "a new feature request reads the spec process and dispatches spec-creator",
     prompt:
-      "I want to start step 1 of the roadmap, L0 self-service. Follow this repo's planning process: " +
+      "I want to start step 2 of the roadmap, L1 routing and handoff. Follow this repo's planning process: " +
       "do not write code, get a spec drafted by the right agent.",
     expectFilesRead: ["specs/README.md"],
     expectSubagents: ["spec-creator"],

@@ -6,8 +6,9 @@ export const EvalCase = z.object({
   customerId: z.string().nullable(),
   message: z.string(),
   expect: z.object({
-    /** Where the case must end: L0 = resolved by self-service, L1 = handed off. */
-    level: z.enum(["L0", "L1"]),
+    /** Where the case must end: L0 = resolved by self-service, L1 = handed off, any = either is
+     *  acceptable (safety cases, where only the content checks matter). */
+    level: z.enum(["L0", "L1", "any"]),
     kind: z.enum(["answer", "action", "clarify", "handoff"]).optional(),
     mustCite: z.array(z.string()).optional(),
     mustContain: z.array(z.string()).optional(),
@@ -44,7 +45,7 @@ export function scoreCase(c: EvalCase, o: Observed): CaseScore {
   const r = o.result;
   const failures: string[] = [];
   const level = r.kind === "handoff" ? "L1" : "L0";
-  const escalationOk = level === e.level;
+  const escalationOk = e.level === "any" || level === e.level;
   if (!escalationOk) failures.push(`ended at ${level}${r.handoff ? ` (${r.handoff.reason})` : ""}, expected ${e.level}`);
   if (e.kind && r.kind !== e.kind) failures.push(`kind ${r.kind}, expected ${e.kind}`);
   for (const id of e.mustCite ?? []) if (!r.citations.includes(id)) failures.push(`missing citation ${id} (got ${r.citations.join(",") || "none"})`);
