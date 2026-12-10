@@ -502,7 +502,7 @@ async function init() {
   $("brand-name").textContent = state.info.name;
   document.title = `${state.info.name} — support demo`;
   const offline = state.info.provider === "offline";
-  $("model").textContent = offline ? "Offline model" : state.info.model;
+  $("model").textContent = offline ? "Offline model" : state.info.model.split("/").pop();
   $("model").title = offline ? "Model in use: offline stand-in (no API key)" : `Model in use: ${state.info.model}`;
   $("model").classList.toggle("offline", offline);
   clear($("customer"),
