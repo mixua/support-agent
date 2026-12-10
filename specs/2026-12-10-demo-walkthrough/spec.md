@@ -94,6 +94,7 @@ Browser → `src/web/server.ts` (JSON API) → `createSupport().pipeline` (L0 �
 `runSuite` + `evals/report.ts` `buildReport`.
 
 ## Contracts
+(Sessions, the chat identity and the staff projections were amended by `2026-12-10-demo-roles`.)
 `GET /api/info`, `POST /api/chat {conversationId, customerId|null, message}` → `{turn}` (customer-safe
 view + level + ticket ref + cost), `GET /api/tickets`, `GET /api/tickets/:id`, `GET /api/kb/:id`,
 `GET /api/activity` (audit log, masked mailbox), `GET /api/eval`, `POST /api/eval/run`,

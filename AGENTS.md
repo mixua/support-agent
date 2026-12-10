@@ -51,7 +51,7 @@ Status: **every roadmap step built**: foundation + L0, L1, L2, the eval report a
 
 ## Commands
 - `cd app && pnpm install` · `pnpm test` · `pnpm typecheck` · `pnpm demo`
-  (`--interactive --as cust-001`) · `pnpm web` (web demo, http://localhost:3000) · `pnpm eval` (all case sets → one report in `evals/results/`; `--cases <file>` for one set, `--provider openrouter --repeat N`, `--gate`).
+  (`--interactive --as cust-001`) · `pnpm web` (web demo, http://localhost:3000) · `pnpm eval` (all case sets → one report in `evals/results/`; `--cases <file>` for one set, `--provider openrouter --repeat N`, `--gate`) · `pnpm probe` (adversarial + repeatability probes, `evals/probes.json`; informational, `--provider`, `--repeat N`).
 
 ## Planning (Spec-Driven Development)
 Every feature goes `spec → plan → implement → verify`, all in one folder
