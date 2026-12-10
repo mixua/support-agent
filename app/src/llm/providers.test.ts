@@ -24,6 +24,7 @@ describe("LLM providers", () => {
     expect(res).toMatchObject({ tokensIn: 812, tokensOut: 40, usd: 0.00101, text: '{"intent":"other"}' });
     expect(body.response_format).toEqual({ type: "json_object" });
     expect(body.temperature).toBe(0);
+    expect(body.provider).toEqual({ data_collection: "deny" });
   });
 
   it("OpenRouter surfaces HTTP errors", async () => {

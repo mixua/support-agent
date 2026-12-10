@@ -50,6 +50,7 @@ export class OpenRouterProvider implements LLMProvider {
         temperature: 0,
         response_format: { type: "json_object" },
         usage: { include: true },
+        provider: { data_collection: "deny" }, // skip providers that store or train on prompts
         messages: [
           { role: "system", content: req.system },
           { role: "user", content: req.user },
