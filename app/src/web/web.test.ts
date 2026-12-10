@@ -266,6 +266,17 @@ describe("web demo", () => {
       expect(JSON.stringify(l1)).not.toContain("pre-check");
     });
 
+    it("a follow-up on an escalated ticket keeps the frontline's reason and summary, and shows the new message", async () => {
+      const say = async (message: string) => (await post("/api/chat", { conversationId: "follow-up", message }, priya)).body.turn;
+      const id = (await say("I was charged twice for ORD-1006 and my licence is not active. I need to talk to a person.")).ticket.id;
+      const before = (await get(`/api/tickets/${id}`, front)).body;
+      await say("Hello?");
+      const after = (await get(`/api/tickets/${id}`, front)).body;
+      expect(before.withSpecialist).toBe(true);
+      expect([after.reason, after.summary]).toEqual([before.reason, before.summary]);
+      expect(after.transcript.at(-1).text).toBe("Hello?");
+    });
+
     it("specialist gets only escalated tickets with the full package; an L1 ticket is 404", async () => {
       const { pid, lid } = await ids();
       const list = (await get("/api/tickets", spec)).body.tickets as { id: string; level: string }[];
@@ -287,6 +298,7 @@ describe("web demo", () => {
       expect(j.audit.length).toBeGreaterThan(0);
       expect(j.audit.every((e) => e.customerId === "cust-001")).toBe(true);
       expect(p.audit.every((e) => e.customerId === "cust-004")).toBe(true);
+      expect(JSON.stringify(p.audit)).not.toMatch(/records_lookup|order_lookup|ticket_escalate|ticket_note/); // staff-side steps
       expect(a.mailbox).toHaveLength(1); // the reset this anonymous session asked for
       expect((await act(await login("anonymous"))).mailbox).toEqual([]); // another visitor does not see it
       expect(j.mailbox.every((m) => m.to.startsWith("j***@"))).toBe(true); // only mail to her own address

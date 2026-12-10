@@ -26,11 +26,11 @@ audience asks "who can see the payment records?" and the demo cannot answer with
   staff cannot chat (403).   _(observable: `web.test.ts` › *impersonate*)_
 - AC-4: A customer's `GET /api/my` shall list only their own orders (id, items, status, updatedAt) and
   requests (id, "With our <queue>" / "With a specialist", dates): no priority, summary, packet or notes.   _(observable: `web.test.ts` › *customer /api/my*)_
-- AC-5: The frontline shall see every ticket from the latest L1 → person packet and L0/L1 history, plus
+- AC-5: The frontline shall see every ticket from its L1 → person packet (on an escalated ticket, the one before the escalation), the conversation and L0/L1 history, plus
   a flag that an escalated ticket is with the specialist team; nothing from the L2 package (investigation,
   L2 evidence, summary, priority reason, brief) and no L2 event notes beyond a generic "moved to <queue>".   _(observable: `web.test.ts` › *frontline*)_
 - AC-6: The specialist shall see only L2 tickets with the full packet; an L1 ticket id → 404 "not in your queue".   _(observable: `web.test.ts` › *specialist*)_
-- AC-7: `/api/activity` shall return only the caller's audit entries (customer id, or none for an
+- AC-7: `/api/activity` shall return only the caller's own self-service and ticket-opened audit entries (customer id, or none for an
   anonymous visitor) and the mails that caller triggered or that are addressed to the signed-in customer;
   staff → 403. Eval, reset and the Safety page are open to every session.   _(observable: `web.test.ts` › *activity*)_
 - AC-8: The page shall show the role picker in the header, a role bar (sees / doesn't see, from the
@@ -49,4 +49,4 @@ the lock card); `POST /api/chat {conversationId, message}`; `GET /api/tickets[/:
 
 ## Not enforced / limits
 - No authentication: anyone who can reach the server can open any role. The "Behind the scenes" panel is a
-  demo-only view of the test-environment audit log (tool names such as `ticket_escalate`), scoped to the caller.
+  demo-only view of the test-environment audit log (tool names such as `order_status`), scoped to the caller.

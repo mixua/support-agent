@@ -65,6 +65,8 @@ const ACCESS: Record<string, { thing: string; roles: Role[] }> = {
   case: { thing: "the specialist case", roles: ["specialist"] },
   about: { thing: "this demo", roles: [...ROLES] },
 };
+/** Audit entries a customer may see; staff-side record checks and ticket notes stay out. */
+const CUSTOMER_AUDIT = new Set(["order_status", "password_reset", "ticket_open"]);
 /** The three role-bound tabs and the access entry that opens each. */
 const VIEW_KEY: Record<string, string> = { chat: "chat", queue: "queue", specialist: "case" };
 /** Safety-page matrix, in ROLES order. Each cell is true of the routes and projections below. */
@@ -163,9 +165,13 @@ export function createDemoApp(opts: DemoAppOptions = {}) {
     };
   }
 
-  /** Frontline view of a ticket: built from the latest L1 → person packet only, field by field.
+  /** Frontline view of a ticket: built from an L1 → person packet only (the one before the escalation), field by field.
    *  Nothing from the L2 package (investigation, L2 packet summary/evidence/priority, L2 event notes) is read. */
-  const l1Packet = (t: Ticket) => [...t.packets].reverse().find((p) => p.from === "L1" && p.to === "human") ?? t.packets[0]!;
+  const lastL1 = (packets: Ticket["packets"]) => [...packets].reverse().find((p) => p.from === "L1" && p.to === "human");
+  const l1Packet = (t: Ticket) => {
+    const cut = t.packets.findIndex((p) => p.to === "L2");
+    return lastL1(cut < 0 ? t.packets : t.packets.slice(0, cut)) ?? t.packets[0]!;
+  };
 
   function frontlineSummary(t: Ticket) {
     const p = l1Packet(t);
@@ -195,7 +201,7 @@ export function createDemoApp(opts: DemoAppOptions = {}) {
       stepsTried: p.stepsTried.map((s) => ({ step: s.step, detail: s.detail, outcome: s.outcome, refs: s.refs })),
       evidence: p.evidence.map((e) => ({ kind: e.kind, ref: e.ref, excerpt: e.excerpt })),
       openQuestions: [...p.openQuestions],
-      transcript: p.transcript.map((x) => ({ role: x.role, text: x.text, at: x.at })),
+      transcript: (lastL1(t.packets) ?? p).transcript.map((x) => ({ role: x.role, text: x.text, at: x.at })),
       aiCost: { ...p.aiCost },
       // L2 notes can name findings: the escalation keeps a generic line, other L2 notes are dropped.
       events: t.events
@@ -342,7 +348,7 @@ export function createDemoApp(opts: DemoAppOptions = {}) {
       const email = s.customerId ? env.domain.customers.find((c) => c.id === s.customerId)?.email : undefined;
       const mails = s.customerId ? env.identity.outbox.filter((m) => m.to === email) : s.mails.filter((m) => env.identity.outbox.includes(m));
       return {
-        audit: env.audit.entries.filter((e) => e.customerId === s.customerId),
+        audit: env.audit.entries.filter((e) => e.customerId === s.customerId && CUSTOMER_AUDIT.has(e.tool)),
         mailbox: mails.map((m) => ({ to: m.to.replace(/^(.).*@/, "$1***@"), subject: m.subject, sentAt: m.sentAt })),
       };
     }],
