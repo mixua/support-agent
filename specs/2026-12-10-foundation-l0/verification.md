@@ -50,9 +50,11 @@
 
 - **Amend 1 (acceptance metrics):** offline run of v1 (14 cases): accuracy 9/9 · escalation 14/14 ·
   human request → person 3/3 · false escalations 0/9 · resolved without a person 10/14 · all gates
-  ok. Offline baseline committed (`app/evals/baselines/l0.v1.offline.json`). The real-model
-  baseline is recorded from the first CI `eval-live` run of the 14-case set and committed
-  separately.
+  ok. Offline baseline committed (`app/evals/baselines/l0.v1.offline.json`). Real-model
+  baseline (`l0.v1.openrouter.json`) from the first CI `eval-live` run of the 14-case set
+  (run 48558609208, haiku-4.5, 2 runs): accuracy 18/18 · escalation 28/28 · human request →
+  person 6/6 · false escalations 0/18 · resolved without a person 18/28 (64 %: 3 human requests,
+  the KB gap and the injection attempt end with a person by design) · $0.00105 per request.
 
 ## Accepted gaps
 - **Real-model quality is measured on 12 cases only.** The offline stand-in passes 12/12 by

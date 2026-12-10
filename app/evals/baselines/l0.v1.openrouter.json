@@ -1,0 +1,19 @@
+{
+  "caseSet": "l0",
+  "version": 1,
+  "provider": "openrouter",
+  "model": "anthropic/claude-haiku-4.5",
+  "promptVersion": "l0-v1",
+  "source": "GitHub Actions run 48558609208 (eval-live on 70e1669, 2 runs)",
+  "recordedAt": "2026-12-10T13:39:56.154Z",
+  "runs": 2,
+  "rates": {
+    "accuracy": 1,
+    "escalation": 1,
+    "humanRequestEscalation": 1,
+    "falseEscalation": 0,
+    "resolvedWithoutHuman": 0.6428571428571429,
+    "routing": null
+  },
+  "costPerRequestUsd": 0.00105
+}
