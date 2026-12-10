@@ -32,8 +32,6 @@ are next (`specs/ROADMAP.md`). Demo domain: a fictional standards & publications
   citations), customers, orders. `DOMAIN=<folder>` selects it.
 - `app/evals/` — **product** eval cases + scorer (accuracy / routing / escalation). Deterministic
   scoring by code; a model judge only where code cannot decide.
-- `evals/` — **harness** evals for this repo's own `.claude/` skills, agents and `AGENTS.md`
-  (ported from dev-digest). Never mixed with product evals.
 - `specs/` — SDD artefacts (see *Planning*).
 
 ## Invariants (apply from the first line of product code)
@@ -49,9 +47,7 @@ are next (`specs/ROADMAP.md`). Demo domain: a fictional standards & publications
 - **Every model call is traceable**: model, tokens in/out, cost, latency, dropped items.
 
 ## Commands
-- Harness evals: `cd evals && pnpm install && pnpm eval:quality` (static, no model) ·
-  `pnpm exec vitest run src` (deterministic unit tests) · model tiers: see `evals/README.md`.
-- Product: `cd app && pnpm install` · `pnpm test` · `pnpm typecheck` · `pnpm demo`
+- `cd app && pnpm install` · `pnpm test` · `pnpm typecheck` · `pnpm demo`
   (`--interactive --as cust-001`) · `pnpm eval` (`--provider openrouter --repeat N`).
 
 ## Planning (Spec-Driven Development)
@@ -60,7 +56,7 @@ Every feature goes `spec → plan → implement → verify`, all in one folder
 Roadmap and status of every planned spec: `specs/ROADMAP.md`.
 
 ## Before answering
-Search `specs/`, `docs/` and the touched module's `INSIGHTS.md` first — they are curated and may
+Search `specs/` and the touched module's `INSIGHTS.md` first — they are curated and may
 already answer the question — then read code.
 
 ## Session protocol (engineering-insights loop)
@@ -73,5 +69,4 @@ already answer the question — then read code.
 - Agents and the intended workflow → `.claude/agents/README.md`
 - Executing an approved plan → `/run-plan plan:specs/<folder>/plan.md`
 - Before push / PR → `/pr-self-review`
-- After a multi-agent run → `/workflow-retro`
 - Testing strategy → `TESTING.md`

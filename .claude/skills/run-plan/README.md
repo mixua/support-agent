@@ -62,7 +62,6 @@ from each implementer's self-verification).
 ```
 run-plan/
 ├── SKILL.md     ← orchestrator — phased execution algorithm + bounded fix loop
-├── tile.json    ← skill metadata
 └── README.md    ← this file
 ```
 

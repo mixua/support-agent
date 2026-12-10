@@ -59,7 +59,7 @@ issue, fix}`) — no prose. Reuse the project's existing analyzers where they fi
 - **Pipeline bucket** (`app/src/**`) → the `architecture-reviewer` rules (repo invariants) and
   `security-reviewer`'s threat model; stack skills once step 0 adds them.
 - **Content bucket** (`kb/**`) → every article has a stable id; no secrets or real customer data.
-- **Eval bucket** (`app/evals/**`, `evals/**`) → cases have an id and a deterministic expectation.
+- **Eval bucket** (`app/evals/**`) → cases have an id and a deterministic expectation.
 - **All** → the handoff-contract drift check (routing.md §4).
 - Feed each subagent the touched package's `INSIGHTS.md` as extra review criteria.
 

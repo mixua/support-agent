@@ -40,10 +40,9 @@ Rules carried over from dev-digest:
   turned into a regression case (`must_escalate` / `must_not_escalate`).
 - **Repeat for stability.** Model-backed cases are run N times; report the pass rate, not one roll.
 
-The product eval suite is specified in its own spec (see `specs/ROADMAP.md`). The `evals/` folder
-at the repo root is a different plane: it evaluates this repo's `.claude/` skills and agents.
+The product eval suite lives in `app/evals/` and is specified in its own spec (see `specs/ROADMAP.md`).
 
 ## CI
 
 One workflow per package, path-filtered (`.github/workflows/`). Typecheck + unit tests block the
-PR; model-backed evals run only when a key is configured and the workflow tier is informational.
+PR; model-backed evals run only when a key is configured and are informational.

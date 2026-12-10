@@ -16,8 +16,7 @@ order; the first non-zero exit → **BLOCKED**, skip the rest.
 | 4 | Tests | `pnpm run test` | always |
 
 Notes for this repo (verify before relying on them — scripts change):
-- Packages: `app/` (after step 0) and `evals/`. Use `pnpm` in both. `evals/` has no `test`
-  script: run `pnpm exec vitest run src` there (deterministic tests only, no model).
+- Package: `app/` (after step 0). Use `pnpm`.
 - No package defines `lint` yet → step 2 is skipped. If one is added, it runs automatically.
 - `depcruise` is not wired; once a dependency-cruiser config exists, it can enforce the
   level-boundaries rule for free.
