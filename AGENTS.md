@@ -7,8 +7,8 @@ A demo for a business audience: one customer request moves from **L0 AI self-ser
 **L1 frontline support** and, when needed, to an **L2 specialist**, with a repeatable
 **evaluation** suite that shows answer accuracy, routing and escalation results.
 
-Status: **foundation + L0 built** (`specs/2026-12-10-foundation-l0/`). L1, L2 and the eval report
-are next (`specs/ROADMAP.md`). Demo domain: a fictional standards & publications portal.
+Status: **foundation + L0 + L1 built** (`specs/2026-12-10-foundation-l0/`,
+`specs/2026-12-10-l1-routing-handoff/`). L2 and the eval report are next (`specs/ROADMAP.md`). Demo domain: a fictional standards & publications portal.
 
 ## Levels (what the demo must show)
 - **L0 · AI self-service** — answers from a knowledge base with citations; resolves at least one
@@ -24,12 +24,13 @@ are next (`specs/ROADMAP.md`). Demo domain: a fictional standards & publications
 - One LLM seam: an injected `LLMProvider` (`app/src/llm/`): `scripted` fake in tests, `offline`
   stand-in when no key is set, `openrouter` for real runs. Tests never call a real model.
 - External systems (orders, identity, ticket queues) are **adapters with a test-env mock**.
+- L1 queue and priority are chosen by code (routing table + rules); the model only picks a category id.
 
 ## Layout
-- `app/` — the support pipeline (`src/l0`, later `src/l1`, `src/l2`; `src/contracts`, `src/adapters`,
+- `app/` — the support pipeline (`src/l0`, `src/l1`, later `src/l2`; `src/contracts`, `src/adapters`,
   `src/llm`, `src/kb`, `src/cli`). See `app/README.md`.
 - `app/fixtures/<domain>/` — swappable domain data: KB articles (`kb/kb-NNN.md`, stable ids for
-  citations), customers, orders. `DOMAIN=<folder>` selects it.
+  citations), customers, orders, L1 routing table (`routing.json`: category → queue). `DOMAIN=<folder>` selects it.
 - `app/evals/` — **product** eval cases + scorer (accuracy / routing / escalation). Deterministic
   scoring by code; a model judge only where code cannot decide.
 - `specs/` — SDD artefacts (see *Planning*).
@@ -48,7 +49,7 @@ are next (`specs/ROADMAP.md`). Demo domain: a fictional standards & publications
 
 ## Commands
 - `cd app && pnpm install` · `pnpm test` · `pnpm typecheck` · `pnpm demo`
-  (`--interactive --as cust-001`) · `pnpm eval` (`--provider openrouter --repeat N`).
+  (`--interactive --as cust-001`) · `pnpm eval` (`--cases evals/cases/l1.v1.json`, `--provider openrouter --repeat N`, `--gate`).
 
 ## Planning (Spec-Driven Development)
 Every feature goes `spec → plan → implement → verify`, all in one folder
