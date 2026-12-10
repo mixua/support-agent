@@ -14,7 +14,7 @@ pnpm eval                 # optional: writes the evaluation report the last scen
 pnpm web                  # → http://localhost:3000
 ```
 - Without a key the demo runs on an offline rule-based stand-in model (free, deterministic). For the
-  real model: `OPENROUTER_API_KEY=… pnpm web` (default `anthropic/claude-haiku-4.5`). The header shows
+  real model: `OPENROUTER_API_KEY=… pnpm web` (default `google/gemini-3.1-flash-lite`). The header shows
   which one is in use; say it in the video. On a real model the wording of replies varies a little.
 - Browser window about 1440 × 900, zoom 100 %. Click **Reset demo** right before recording.
 

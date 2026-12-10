@@ -21,7 +21,7 @@ L2 escalation), **frontline queue** (L1 tickets with summary and steps tried), *
 case package), **safety** (guardrails and when a person steps in) and **evaluation** (accuracy, routing, escalation, cost per request). The video script
 is [`docs/walkthrough.md`](docs/walkthrough.md).
 
-With a real model: `OPENROUTER_API_KEY=… pnpm web` (default `anthropic/claude-haiku-4.5`, override
+With a real model: `OPENROUTER_API_KEY=… pnpm web` (default `google/gemini-3.1-flash-lite`, override
 with `LLM_MODEL`). In a terminal instead: `pnpm demo` (scripted scenarios) or
 `pnpm demo --interactive --as cust-001`. Evaluation report: `pnpm eval`. More in
 [`app/README.md`](app/README.md).

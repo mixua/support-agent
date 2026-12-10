@@ -2,13 +2,17 @@
 #   SPEC-2026-12-10-l2-specialist-context, SPEC-2026-12-10-eval-report.
 #   check     — typecheck, hermetic tests (scripted fake model) and every eval set on the offline
 #               stand-in model, one report in the job summary. Deterministic, no secret. Blocks the PR.
-#   eval-live — the same eval sets on a real model via OpenRouter, 2 runs, with the acceptance
-#               gates (targets + baseline, specs/ROADMAP.md). Informational only; skipped when
-#               OPENROUTER_API_KEY is not set (e.g. fork PRs). Uploads results + candidate baseline.
+#   eval-live — the same eval sets on a real model via OpenRouter, with the acceptance gates
+#               (targets + baseline, specs/ROADMAP.md). It spends the OpenRouter key, so it is
+#               OPT-IN: run it from Actions → app → Run workflow (model, repeat), or add the
+#               `eval-live` label to a PR (one run per label; remove and re-add to run again).
+#               Never on push. Capped by LLM_BUDGET_USD per run. Informational only; skipped when
+#               OPENROUTER_API_KEY is not set. Uploads results + candidate baseline.
 name: app
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, labeled]
     paths:
       - 'app/**'
       - '.github/workflows/app.yml'
@@ -17,19 +21,32 @@ on:
     paths:
       - 'app/**'
   workflow_dispatch:
+    inputs:
+      model:
+        description: OpenRouter model id for eval-live
+        default: google/gemini-3.1-flash-lite
+      repeat:
+        description: Runs per case (each run costs money)
+        default: '1'
+      budget_usd:
+        description: Hard spend cap for the whole run, USD
+        default: '0.30'
 
 permissions:
   contents: read
 
 concurrency:
-  group: app-${{ github.ref }}
+  # Label events are grouped per label, so adding an unrelated label never cancels a running eval-live.
+  group: app-${{ github.ref }}-${{ github.event.action || github.event_name }}-${{ github.event.label.name }}-${{ inputs.model }}
   cancel-in-progress: true
 
 env:
-  LLM_MODEL: anthropic/claude-haiku-4.5
+  LLM_MODEL: ${{ inputs.model || 'google/gemini-3.1-flash-lite' }}
+  LLM_BUDGET_USD: ${{ inputs.budget_usd || '0.30' }}
 
 jobs:
   check:
+    if: github.event.action != 'labeled'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
@@ -57,7 +74,7 @@ jobs:
           exit $s
 
   eval-live:
-    needs: check
+    if: github.event_name == 'workflow_dispatch' || (github.event.action == 'labeled' && github.event.label.name == 'eval-live')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     continue-on-error: true
@@ -66,6 +83,7 @@ jobs:
         working-directory: app
     env:
       OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+      REPEAT: ${{ inputs.repeat || '1' }}
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -77,6 +95,11 @@ jobs:
           cache: pnpm
           cache-dependency-path: app/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
+      - name: Model price (OpenRouter public model list, no key)
+        run: |
+          curl -fsS https://openrouter.ai/api/v1/models | jq -r --arg m "$LLM_MODEL" \
+            '.data[] | select(.id == $m) | "\(.id): $\((.pricing.prompt|tonumber)*1e6)/M in, $\((.pricing.completion|tonumber)*1e6)/M out"' \
+            || echo "price lookup failed"
       - name: Evals, every case set (real model, informational) → one report
         run: |
           if [ -z "$OPENROUTER_API_KEY" ]; then
@@ -85,8 +108,9 @@ jobs:
           fi
           # Gates are reported, not enforced here (job is informational). The candidate baselines are
           # uploaded; one becomes the baseline only when someone commits it.
+          echo "model $LLM_MODEL · repeat $REPEAT · budget \$$LLM_BUDGET_USD"
           set +e
-          pnpm eval --provider openrouter --repeat 2 --gate --write-baseline
+          pnpm eval --provider openrouter --repeat "$REPEAT" --gate --write-baseline
           s=$?
           cat evals/results/report-openrouter.md >> "$GITHUB_STEP_SUMMARY"
           exit $s

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { OpenRouterProvider } from "./openrouter.js";
+import { OpenRouterProvider, SpendGuard } from "./openrouter.js";
 import { OfflineProvider } from "./offline.js";
-import { selectProvider } from "./select.js";
+import { DEFAULT_LLM_BUDGET_USD, selectProvider } from "./select.js";
 import type { LLMRequest } from "./provider.js";
 
 const req: LLMRequest = {
@@ -29,6 +29,30 @@ describe("LLM providers", () => {
   it("OpenRouter surfaces HTTP errors", async () => {
     const fake = (async () => new Response("rate limited", { status: 429 })) as unknown as typeof fetch;
     await expect(new OpenRouterProvider("k", undefined, fake).complete(req)).rejects.toThrow(/429/);
+  });
+
+  it("OpenRouter stops calling once the spend guard's budget is reached", async () => {
+    let calls = 0;
+    const fake = (async () => {
+      calls++;
+      return new Response(JSON.stringify({ choices: [{ message: { content: "{}" } }], usage: { cost: 0.03 } }));
+    }) as unknown as typeof fetch;
+    const guard = new SpendGuard(0.05);
+    const p = new OpenRouterProvider("k", undefined, fake, 1000, guard);
+    await p.complete(req);
+    await p.complete(req); // 0.06 spent: over the cap
+    await expect(new OpenRouterProvider("k", undefined, fake, 1000, guard).complete(req)).rejects.toThrow(/budget/);
+    expect(calls).toBe(2);
+    expect(() => selectProvider({ OPENROUTER_API_KEY: "x", LLM_BUDGET_USD: "-1" })).toThrow(/LLM_BUDGET_USD/);
+  });
+
+  it("caps spend by default and counts a call without a reported cost at a conservative price", () => {
+    const p = selectProvider({ OPENROUTER_API_KEY: "x" }) as OpenRouterProvider;
+    expect(p.guard?.limitUsd).toBe(DEFAULT_LLM_BUDGET_USD);
+    const g = new SpendGuard(0.01);
+    g.add(null, 1000, 1000); // no cost from OpenRouter: priced at $3/M in + $15/M out
+    expect(g.spentUsd).toBeCloseTo(0.018);
+    expect(() => g.check()).toThrow(/budget/);
   });
 
   it("selects offline without a key and OpenRouter with one (AC-21)", () => {
