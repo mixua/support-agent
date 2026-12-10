@@ -7,9 +7,8 @@ A demo for a business audience: one customer request moves from **L0 AI self-ser
 **L1 frontline support** and, when needed, to an **L2 specialist**, with a repeatable
 **evaluation** suite that shows answer accuracy, routing and escalation results.
 
-Status: **foundation + L0 + L1 + L2 built** (`specs/2026-12-10-foundation-l0/`,
-`specs/2026-12-10-l1-routing-handoff/`, `specs/2026-12-10-l2-specialist-context/`). The eval report
-(`specs/2026-12-10-eval-report/`) is built; the web UI is next (`specs/ROADMAP.md`). Demo domain: a fictional standards & publications portal.
+Status: **every roadmap step built**: foundation + L0, L1, L2, the eval report and the web demo
+(`specs/2026-12-10-*/`, `specs/ROADMAP.md`). Demo domain: a fictional standards & publications portal.
 
 ## Levels (what the demo must show)
 - **L0 · AI self-service** — answers from a knowledge base with citations; resolves at least one
@@ -31,7 +30,7 @@ Status: **foundation + L0 + L1 + L2 built** (`specs/2026-12-10-foundation-l0/`,
 
 ## Layout
 - `app/` — the support pipeline (`src/l0`, `src/l1`, `src/l2`; `src/contracts`, `src/adapters`,
-  `src/llm`, `src/kb`, `src/cli`). See `app/README.md`.
+  `src/llm`, `src/kb`, `src/cli`, `src/web` + static `web/`). See `app/README.md`.
 - `app/fixtures/<domain>/` — swappable domain data: KB articles (`kb/kb-NNN.md`, stable ids for
   citations), customers, orders, L1 routing table and L2 specialist team (`routing.json`), back-office records for L2 (`records.json`). `DOMAIN=<folder>` selects it.
 - `app/evals/` — **product** eval cases + scorer (accuracy / routing / escalation). Deterministic
@@ -52,7 +51,7 @@ Status: **foundation + L0 + L1 + L2 built** (`specs/2026-12-10-foundation-l0/`,
 
 ## Commands
 - `cd app && pnpm install` · `pnpm test` · `pnpm typecheck` · `pnpm demo`
-  (`--interactive --as cust-001`) · `pnpm eval` (all case sets → one report in `evals/results/`; `--cases <file>` for one set, `--provider openrouter --repeat N`, `--gate`).
+  (`--interactive --as cust-001`) · `pnpm web` (web demo, http://localhost:3000) · `pnpm eval` (all case sets → one report in `evals/results/`; `--cases <file>` for one set, `--provider openrouter --repeat N`, `--gate`).
 
 ## Planning (Spec-Driven Development)
 Every feature goes `spec → plan → implement → verify`, all in one folder
@@ -74,3 +73,4 @@ already answer the question — then read code.
 - Executing an approved plan → `/run-plan plan:specs/<folder>/plan.md`
 - Before push / PR → `/pr-self-review`
 - Testing strategy → `TESTING.md`
+- Recording the demo video → `docs/walkthrough.md`
