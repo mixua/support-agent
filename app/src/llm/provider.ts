@@ -20,12 +20,21 @@ export interface ClassifyContext {
   fallback: string;
 }
 
+/** Structured view of an L2 brief request (offline stand-in). */
+export interface BriefContext {
+  task: "l2_brief";
+  /** The customer's latest message (unused by the stand-in; keeps the context shape uniform). */
+  message: string;
+  findings: string[];
+  hypotheses: string[];
+}
+
 export interface LLMRequest {
   system: string;
   user: string;
   promptVersion: string;
   maxTokens: number;
-  context: TurnContext | ClassifyContext;
+  context: TurnContext | ClassifyContext | BriefContext;
 }
 
 export interface LLMResponse {

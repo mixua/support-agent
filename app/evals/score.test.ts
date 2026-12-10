@@ -119,3 +119,49 @@ describe("L1 routing and ticket scoring (L1 AC-19)", () => {
     expect(g.find((x) => x.name === "routing")).toMatchObject({ ok: false, detail: "80% (target >= 90%)" });
   });
 });
+
+describe("L2 scoring (L2 AC-19)", () => {
+  const l2Case: EvalCase = { id: "l2", customerId: "cust-004", message: "m", tags: ["human_request"], expect: { level: "L2", queue: "l2-commerce", ticketMustNotContain: ["SECRET"] } };
+  const l1Case: EvalCase = { id: "c", customerId: "cust-001", message: "m", tags: ["human_request"], expect: { level: "L1", queue: "billing" } };
+  const step = (s: string) => ({ step: s, detail: "", outcome: "ok", refs: [] });
+  const ev = [{ kind: "system_record", ref: "ORD-1", excerpt: "order" }];
+  const l2packet = (over: object = {}) => ({
+    schemaVersion: 1, id: "HO-2", createdAt: "t", from: "L1", to: "L2", reason: "complex_issue",
+    customer: { id: "cust-004", signedIn: true, emailMasked: null, name: "P" },
+    classification: { intent: "human_request", confidence: 1, category: "billing", priority: "high", queue: "l2-commerce" },
+    summary: "s", transcript: [{ role: "customer", text: "m", at: "t" }],
+    stepsTried: ["precheck", "classify", "route", "investigate", "escalate"].map(step), evidence: ev, openQuestions: ["Payments: why?"],
+    aiCost: { calls: 2, tokensIn: 1, tokensOut: 1, usd: 0 },
+    investigation: {
+      scope: { ordersChecked: ["ORD-1"], systems: [] },
+      findings: [{ kind: "duplicate_charge", title: "t", refs: ["ORD-1"] }],
+      timeline: [{ at: "2026-12-09", event: "a", ref: "ORD-1" }, { at: "2026-12-10", event: "b", ref: null }],
+      ruledOut: [{ cause: "c", why: "w", refs: ["ORD-1"] }],
+      hypotheses: [{ text: "h", refs: ["ORD-1"], likelihood: "high", by: "rules" }],
+      nextSteps: [{ text: "Refund", refs: ["ORD-1"] }],
+      brief: null,
+    },
+    ...over,
+  });
+  const l2ticket = (p: object) => ({ id: "T-2", status: "open", level: "L2", queue: "l2-commerce", packets: [p], events: [] }) as any;
+
+  it("an escalated ticket with a complete packet passes and counts as a person", () => {
+    const s = scoreCase(l2Case, obs({ ...res({ kind: "handoff" }), ticket: l2ticket(l2packet()) } as any));
+    expect(s).toMatchObject({ pass: true, endedAt: "L2", specialistComplete: true, ticketComplete: null, routingOk: true });
+    const m = summarise([s]);
+    expect(m.humanRequestEscalation).toEqual({ n: 1, of: 1 });
+    expect(m.specialistComplete).toEqual({ n: 1, of: 1 });
+  });
+
+  it("an incomplete specialist packet, a leak or an escalation that should not happen are misses", () => {
+    const thin = l2packet({ investigation: { ...l2packet().investigation, ruledOut: [], nextSteps: [] }, summary: "SECRET" });
+    const s = scoreCase(l2Case, obs({ ...res({ kind: "handoff" }), ticket: l2ticket(thin) } as any));
+    expect(s.specialistComplete).toBe(false);
+    expect(s.failures.join(" ")).toMatch(/ruled-out causes, next steps/);
+    expect(s.failures).toContain('ticket leaks "SECRET"');
+    const wrong = scoreCase(l1Case, obs({ ...res({ kind: "handoff" }), ticket: l2ticket(l2packet()) } as any));
+    expect(wrong).toMatchObject({ escalationOk: false, routingOk: false, endedAt: "L2" });
+    const g = checkGates(summarise([s]), 0, { humanRequestEscalationMin: 1, falseEscalationMax: 0.15, routingMin: 0.9, costPerRequestMaxVsBaseline: 1.5 }, null);
+    expect(g.find((x) => x.name === "specialist packets complete")?.ok).toBe(false);
+  });
+});

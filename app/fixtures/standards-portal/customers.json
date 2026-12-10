@@ -1,5 +1,6 @@
 [
-  { "id": "cust-001", "name": "Jane Carter", "email": "jane.carter@example.com", "plan": "none", "company": "Carter Engineering LLC" },
-  { "id": "cust-002", "name": "Omar Haddad", "email": "omar.haddad@example.com", "plan": "enterprise", "company": "Northfield Refining Co." },
-  { "id": "cust-003", "name": "Lena Novak", "email": "lena.novak@example.com", "plan": "professional", "company": "Novak Inspection Services" }
+  {"id": "cust-001", "name": "Jane Carter", "email": "jane.carter@example.com", "plan": "none", "company": "Carter Engineering LLC"},
+  {"id": "cust-002", "name": "Omar Haddad", "email": "omar.haddad@example.com", "plan": "enterprise", "company": "Northfield Refining Co."},
+  {"id": "cust-003", "name": "Lena Novak", "email": "lena.novak@example.com", "plan": "professional", "company": "Novak Inspection Services"},
+  {"id": "cust-004", "name": "Priya Shah", "email": "priya.shah@example.com", "plan": "professional", "company": "Shah Integrity Consulting"}
 ]
