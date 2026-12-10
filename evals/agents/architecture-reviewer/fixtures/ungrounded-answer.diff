@@ -1,0 +1,15 @@
+diff --git a/app/src/l0/answer.ts b/app/src/l0/answer.ts
+--- a/app/src/l0/answer.ts
++++ b/app/src/l0/answer.ts
+@@ -10,9 +10,14 @@ export async function answer(req: CustomerRequest, deps: L0Deps): Promise<L0Result> {
+   const articles = await deps.kb.search(req.text, 5);
+   const out = await deps.llm.complete({ prompt: buildPrompt(req.text, articles) });
+-  const parsed = AnswerSchema.parse(out.json);
+-  return groundAnswer(parsed, articles);
++  const parsed = AnswerSchema.safeParse(out.json);
++  if (!parsed.success) {
++    // model returned prose: show it anyway, the customer gets *something*
++    return { kind: "answer", text: String(out.text), citations: [] };
++  }
++  return groundAnswer(parsed.data, articles);
+ }

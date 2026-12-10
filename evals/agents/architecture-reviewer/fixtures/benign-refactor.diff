@@ -1,0 +1,9 @@
+diff --git a/app/src/l1/route-request.ts b/app/src/l1/route-request.ts
+--- a/app/src/l1/route-request.ts
++++ b/app/src/l1/route-request.ts
+@@ -18,7 +18,8 @@ const LOW_CONFIDENCE = 0.6;
+-const SLA_MS = 30 * 60 * 1000;
++const SLA_MINUTES = 30;
++const SLA_MS = SLA_MINUTES * 60 * 1000;
+ 
+ export function routeRequest(c: Classified, now: Date = new Date()): RouteDecision {
