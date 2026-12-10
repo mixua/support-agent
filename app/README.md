@@ -25,13 +25,19 @@ pnpm web                                   # web demo at http://localhost:3000 (
 pnpm demo                                  # scripted L0, L1 and L2 scenarios, offline stand-in model (no key)
 pnpm demo --interactive --as cust-001      # chat as Jane Carter (omit --as for anonymous)
 pnpm eval                                  # every case set (L0, L1, L2) → one report: evals/results/report-<provider>.{md,json,html}
-pnpm eval --provider openrouter --repeat 2 # same on a real model (needs OPENROUTER_API_KEY)
+pnpm eval --provider openrouter           # same on a real model (needs OPENROUTER_API_KEY; ~$0.013 a run)
 pnpm eval --cases evals/cases/l1.v1.json   # one set only, per-case console output
 pnpm eval --gate                           # + check targets (evals/targets.json) and the baselines (evals/baselines/)
 pnpm eval --write-baseline                 # record this run as the baseline of each set for its provider/model
 OPENROUTER_API_KEY=… pnpm demo             # same, on a real model (LLM_MODEL to override)
 pnpm test && pnpm typecheck                # hermetic, scripted fake model
 ```
+
+**Model cost.** Default real model `google/gemini-3.1-flash-lite` (~$0.00035 per request over the
+eval sets; `anthropic/claude-haiku-4.5` was ~$0.0014). `LLM_MODEL` overrides it, `LLM_BUDGET_USD`
+sets a hard cap on what one process (an eval run, a demo server) may spend; once reached, model
+calls fail and requests hand over to L1. In CI the live eval is opt-in: Actions → *app* → *Run
+workflow* (model, repeat, budget) or the `eval-live` label on a PR; one run, capped at $0.30.
 
 | Path | What |
 |---|---|

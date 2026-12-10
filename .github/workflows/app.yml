@@ -24,7 +24,7 @@ on:
     inputs:
       model:
         description: OpenRouter model id for eval-live
-        default: google/gemini-2.5-flash-lite
+        default: google/gemini-3.1-flash-lite
       repeat:
         description: Runs per case (each run costs money)
         default: '1'
@@ -40,7 +40,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  LLM_MODEL: ${{ inputs.model || 'google/gemini-2.5-flash-lite' }}
+  LLM_MODEL: ${{ inputs.model || 'google/gemini-3.1-flash-lite' }}
   LLM_BUDGET_USD: ${{ inputs.budget_usd || '0.30' }}
 
 jobs:

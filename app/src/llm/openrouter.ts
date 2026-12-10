@@ -1,6 +1,11 @@
 import type { LLMProvider, LLMRequest, LLMResponse } from "./provider.js";
 
-export const DEFAULT_OPENROUTER_MODEL = "anthropic/claude-haiku-4.5";
+/**
+ * Cheapest model that met every acceptance gate in a measured run (CI run 48607400552, 2 runs:
+ * routing 91.7% on l1, human request → person 100%, false escalations 0%, ~$0.00035/request,
+ * about 4x cheaper than anthropic/claude-haiku-4.5). Override with LLM_MODEL.
+ */
+export const DEFAULT_OPENROUTER_MODEL = "google/gemini-3.1-flash-lite";
 
 /**
  * Hard spend cap shared by every provider instance of one process (one eval run, one demo server).

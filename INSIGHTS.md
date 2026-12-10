@@ -46,6 +46,12 @@ exist, each module gets its own `INSIGHTS.md` and this file keeps only cross-cut
   tokens 0/0 means OpenRouter calls failed (key/credit/outage), not a regression. Do not re-run it to
   "fix" a PR; it spends the key.
 
+- 2026-12-10 (cost): `eval-live` is opt-in (Actions → app → Run workflow, or the `eval-live` PR label)
+  and capped by `LLM_BUDGET_USD` (`app/src/llm/select.ts` › `guardFor`, one guard per process). Do not
+  put it back on every push: at 2 runs it was ~$0.11 a push on Haiku. Model trials: dispatch with the
+  `model` input, 1 run (~$0.005-0.015). `gemini-3.1-flash-lite` meets every gate but always answers
+  `l1-gap-seat-transfer` from kb-013 instead of handing off; a stricter L0 rule 2 did not change that.
+
 ## Session Notes
 
 ## Open Questions
