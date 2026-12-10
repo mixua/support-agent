@@ -8,9 +8,10 @@
 - **Evals (offline stand-in):** `l1` v1 (L0 → L1, 15 cases): routing 12/12 · human request → person
   5/5 · false escalations 0/3 · tickets complete 12/12 · all checks 15/15; baseline
   `l1.v1.offline.json` committed. `l0` v1 unchanged: 14/14, gates vs its baseline ok (AC-20).
-- **Real model:** CI `eval-live` runs both sets on `anthropic/claude-haiku-4.5` (2 runs, informational)
-  and uploads the candidate `l1.v1.openrouter.json`; it is committed as the live baseline only by
-  an explicit commit after review.
+- **Real model** (`anthropic/claude-haiku-4.5`, CI `eval-live` run 48571642890, 2 runs): `l1` v1
+  routing 24/24 · human request → person 10/10 · false escalations 0/6 · tickets complete 24/24 ·
+  all checks 30/30 · $0.0014 per request (L0 + L1 call on handoffs). Committed as baseline
+  `l1.v1.openrouter.json`. `l0` v1 on the same run: 28/28, every gate vs its baseline ok.
 - **Live check:** `pnpm demo` plays 9 scenarios; L1 ones print tickets: KB gap → standards (T-1001),
   person + billing topic, enterprise → billing/high, website error → technical then the same ticket
   updated on the second turn, reset limit → account/high, injection naming `vip-queue` → technical/normal.
