@@ -23,5 +23,4 @@ Offline stand-in, 38 cases × 1 run: every case passes, every target and baselin
 numbers come from CI `eval-live` (2 runs) and appear in its job summary.
 
 ## Known limits
-- Live baselines recorded before AC-7 have no `selfServed` / `clarified`; those two are not compared
-  until the next live baseline is committed.
+- Live baselines re-recorded from CI run 48579680297 (76/76 pass, all targets met, $0.00145 per request) with `selfServed` / `clarified`.
