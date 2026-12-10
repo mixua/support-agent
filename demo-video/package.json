@@ -1,0 +1,6 @@
+{
+  "name": "demo-video",
+  "private": true,
+  "description": "Records the support-agent web demo (silent 1080p30 video + timeline). Narration is muxed on a Mac by mux.sh.",
+  "dependencies": { "playwright-core": "1.65.2" }
+}
