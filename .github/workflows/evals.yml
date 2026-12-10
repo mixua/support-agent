@@ -57,7 +57,11 @@ jobs:
           cache-dependency-path: evals/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
+      # Hermetic engine tests: the SDK is mocked, so pin the default backend instead of the
+      # workflow-level EVAL_BACKEND=openrouter (which would demand a key no model call uses).
       - run: pnpm exec vitest run src
+        env:
+          EVAL_BACKEND: subscription
       - run: pnpm eval:quality
 
   changes:
