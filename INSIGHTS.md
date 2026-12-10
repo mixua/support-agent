@@ -33,6 +33,10 @@ exist, each module gets its own `INSIGHTS.md` and this file keeps only cross-cut
 - 2026-12-10 (web demo): a localhost demo API is readable by any web page through DNS rebinding; CORS
   and the JSON content-type check do not stop it. `app/src/web/api.ts` serves only loopback `Host`
   names unless `HOST` is set; keep that check when adding routes.
+- 2026-12-10 (web review): on an escalated ticket `packets.at(-1)` is not the L2 packet: any later
+  customer message appends an L1 packet (normal priority, new reason). Views that read priority,
+  reason or summary from the last packet silently demote the case; use `specialistPacket(t)` for L2
+  tickets (`app/src/web/api.ts` › `currentPacket`, test in `web.test.ts` › Priya case).
 
 ## Session Notes
 
