@@ -29,7 +29,11 @@ const { values } = parseArgs({
 });
 
 const targets = Targets.parse(JSON.parse(readFileSync(join(here, "targets.json"), "utf8")));
-const repeat = Math.max(1, Number(values.repeat));
+const repeat = Number(values.repeat);
+if (!Number.isInteger(repeat) || repeat < 1) {
+  console.error(`--repeat must be a whole number >= 1, got "${values.repeat}"`);
+  process.exit(1);
+}
 const files = values.cases
   ? [values.cases]
   : readdirSync(join(here, "cases"))

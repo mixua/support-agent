@@ -11,6 +11,7 @@ Spec: `SPEC-2026-12-10-eval-report` (AC-1..AC-11) · Plan: `plan.md` (single-age
 | 4 | `report.test.ts` › *AC-4* | pass |
 | 5 | `report.test.ts` › *AC-3 + AC-5* | pass |
 | 6 | `report.test.ts` › *AC-6* | pass |
+| 5 (one set misses) | `report.test.ts` › *AC-5: the headline shows a miss when one set misses …* | pass |
 | 7 | `score.test.ts` › *AC-7* (2 tests); offline baselines re-recorded with `selfServed` / `clarified` | pass |
 | 8 | `report.test.ts` › *AC-8* | pass |
 | 9 | CI `check`: `pnpm eval --provider offline --require-all --gate` | pass |

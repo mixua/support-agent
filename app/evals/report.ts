@@ -56,7 +56,7 @@ const DEFINITIONS: EvalReport["definitions"] = [
   { label: "Right level", text: "Cases that ended where they should: self-service, frontline (L1) or specialist (L2)." },
   { label: "Human request → person", text: "Cases where the customer asked for a person and got one." },
   { label: "False escalations", text: "Cases self-service should have handled that were handed to a person anyway." },
-  { label: "Resolved without a person", text: "Cases closed by self-service with an answer or a completed action (order status, password reset). A clarifying question is NOT counted as resolved." },
+  { label: "Resolved without a person", text: "Cases closed by self-service with an answer or a completed action (order status, password reset). A clarifying question is NOT counted as resolved. This counts where the case ended; whether the answer was right is answer accuracy." },
   { label: "Clarifying question", text: "Self-service asked the customer for something it needs (sign in, account e-mail) and is waiting. Counted on its own: neither resolved nor handed off." },
   { label: "Handed to frontline / specialist", text: "Cases that ended with a ticket for an L1 person, or escalated to the L2 specialist queue." },
   { label: "Cost per request", text: "Model cost reported by the provider, summed over every turn of a case, divided by cases × runs." },
@@ -81,7 +81,9 @@ export function buildReport(suites: SuiteResult[], targets: z.input<typeof Targe
 
   const metric = (key: string, label: string, r: Ratio | null, gate?: [name: string, target: string]) => {
     const g = gate ? tgt(gate[0]) : undefined; // no gate when the pooled sets have no case for it
-    return { key, label, n: r?.n ?? 0, of: r?.of ?? 0, rate: r ? rate(r) : null, target: g ? gate![1] : null, ok: g ? g.ok : null };
+    // A pooled rate can meet a target one set misses: the headline shows a miss when any set misses.
+    const setMiss = gate ? suites.some((s) => s.gates.some((x) => x.name === gate[0] && !x.ok)) : false;
+    return { key, label, n: r?.n ?? 0, of: r?.of ?? 0, rate: r ? rate(r) : null, target: g ? gate![1] : null, ok: g ? g.ok && !setMiss : null };
   };
   const metrics = [
     metric("accuracy", "Answer accuracy (self-service cases)", m.accuracy),
@@ -102,7 +104,7 @@ export function buildReport(suites: SuiteResult[], targets: z.input<typeof Targe
   const denominators = metrics.filter((x) => x.of > 0 && x.target);
   const smallest = denominators.sort((a, b) => a.of - b.of)[0];
   const limitations = [
-    `Sample size: ${cases} cases × ${repeat} run(s) = ${requests} scored requests. One request moves a pooled rate by ${requests ? (100 / requests).toFixed(1) : "n/a"} points; differences of a few points are not significant.`,
+    `Sample size: ${cases} cases × ${repeat} run(s) = ${requests} scored requests. One request moves a rate over all requests by ${requests ? (100 / requests).toFixed(1) : "n/a"} points; differences of a few points are not significant.`,
     ...(smallest ? [`Smallest gated group: "${smallest.label}" has ${smallest.of} request(s), so one miss moves it by ${(100 / smallest.of).toFixed(0)} points.`] : []),
     "The case mix is written to cover each path, not sampled from real traffic: 'resolved without a person' and cost per request describe this set, not production volumes.",
     offline
@@ -210,7 +212,7 @@ export function renderHtml(r: EvalReport): string {
       return `<div class="tile"><div class="label">${esc(label!)}</div><div class="value">${esc(x.of ? pct(x.rate) : "n/a")}</div><div class="sub">${esc(x.of ? `${x.n} of ${x.of}` : "no cases")}${x.target ? esc(` · target ${x.target}`) : ""}</div></div>`;
     })
     .join("");
-  const costTile = `<div class="tile"><div class="label">Cost per request</div><div class="value">${esc(r.totals.costPerRequestUsd === null ? "n/a" : `$${r.totals.costPerRequestUsd.toFixed(4)}`)}</div><div class="sub">${esc(offline ? "offline stand-in, no model cost" : `total $${(r.totals.costUsd ?? 0).toFixed(4)}`)}</div></div>`;
+  const costTile = `<div class="tile"><div class="label">Cost per request</div><div class="value">${esc(r.totals.costPerRequestUsd === null ? "n/a" : offline ? "$0" : `$${r.totals.costPerRequestUsd.toFixed(4)}`)}</div><div class="sub">${esc(offline ? "offline stand-in, no model cost" : `total $${(r.totals.costUsd ?? 0).toFixed(4)}`)}</div></div>`;
   const rows = r.metrics
     .map((x) => `<tr><td>${esc(x.label)}</td><td class="num">${esc(fmt(x))}</td><td>${esc(x.target ?? "—")}</td><td class="${x.ok === false ? "miss" : x.ok ? "ok" : ""}">${esc(x.ok === null ? "—" : x.ok ? "ok" : "miss")}</td></tr>`)
     .join("");

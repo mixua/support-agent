@@ -47,6 +47,14 @@ describe("evaluation report (SPEC-2026-12-10-eval-report)", () => {
     expect(md).toMatch(/Clarifying question[^\n]*NOT counted as resolved|clarifying question is NOT counted/i);
   });
 
+  it("AC-5: the headline shows a miss when one set misses a target the pooled rate meets", () => {
+    const miss = { name: "false escalations", ok: false, detail: "20% (target <= 15%)" };
+    const good = ["a", "b", "c", "d", "e", "f", "g"].map((id) => score(id, "L0", "answer"));
+    const two = buildReport([suite([score("x", "L0", "handoff"), ...good.slice(0, 4)], { gates: [miss] }), suite(good, { caseSet: "l1" })], targets);
+    expect(two.metrics.find((m) => m.key === "falseEscalation")).toMatchObject({ n: 1, of: 12, ok: false });
+    expect(two.ok).toBe(false);
+  });
+
   it("AC-4: says when a baseline is missing or not comparable", () => {
     const b: Baseline = { caseSet: "l0", version: 1, provider: "openrouter", model: "old", promptVersion: "v", source: "run 1", recordedAt: "t", runs: 1, rates: ratesOf(summarise(scores)), costPerRequestUsd: 0.001 };
     const two = buildReport([suite(scores), suite(scores, { caseSet: "l1", baseline: b, baselineComparable: false })], targets);
@@ -56,7 +64,7 @@ describe("evaluation report (SPEC-2026-12-10-eval-report)", () => {
   });
 
   it("AC-6: states the sample size and the smallest gated group as limitations", () => {
-    expect(r.limitations[0]).toBe("Sample size: 6 cases × 1 run(s) = 6 scored requests. One request moves a pooled rate by 16.7 points; differences of a few points are not significant.");
+    expect(r.limitations[0]).toBe("Sample size: 6 cases × 1 run(s) = 6 scored requests. One request moves a rate over all requests by 16.7 points; differences of a few points are not significant.");
     expect(r.limitations.join(" ")).toContain('"Human request → person" has 1 request(s)');
     expect(r.limitations.join(" ")).toMatch(/not sampled from real traffic/);
   });
