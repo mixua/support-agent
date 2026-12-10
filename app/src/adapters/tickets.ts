@@ -108,6 +108,7 @@ export class TestEnvTickets implements TicketsAdapter {
     const t = this.must(ticketId);
     const next = Ticket.parse({ ...t, events: [...t.events, { at: this.clock().toISOString(), actor, action: "note", note }] });
     Object.assign(t, next);
+    this.audit.record({ tool: "ticket_note", args: { ticket: t.id, actor }, outcome: "note added", customerId: t.packets[0]?.customer.id ?? null });
     return t;
   }
 

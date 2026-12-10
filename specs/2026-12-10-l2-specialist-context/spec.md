@@ -185,3 +185,13 @@ Failure contract: an L2 failure never loses the L1 ticket; the customer is alway
 ## Open questions
 - None blocking. The specialist team name and eligible categories are defaults for the fictional
   domain; the client can change them in `routing.json`.
+
+### Amend 1 (2026-12-10) — review findings (architecture, security, plan verification)
+- Eval case field is `expect.ticketMustNotContain[]` (scans the whole ticket, stricter than a packet-only check).
+- AC-20: the scenario reaches L1 as `billing` or `orders` (both owned by the specialist team; the offline
+  stand-in picks `orders` because of the order id in the transcript). The eval cases check the L2 queue, not the L1 category.
+- AC-15 detail: L2's order lookup (`order_lookup`) and ticket notes (`ticket_note`) are audited too.
+- AC-16 detail: IF escalation fails after the L2 model call, THEN that call stays in the turn's trace.
+- AC-11 detail: model-written text (brief, AI hypotheses) is masked with the same e-mail / card-number
+  redaction as customer text before it is stored.
+- `evals/targets.json` sets `specialistCompleteMin: 1.0` explicitly.

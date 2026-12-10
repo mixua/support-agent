@@ -9,7 +9,7 @@ import type { RecordsAdapter } from "../adapters/records.js";
 import type { TicketsAdapter } from "../adapters/tickets.js";
 import type { AuditLog } from "../adapters/audit.js";
 import { assertTestEnvironment, systemClock, type Clock } from "../adapters/env.js";
-import { extractJson } from "../llm/text.js";
+import { extractJson, redact } from "../llm/text.js";
 import { investigate, ordersInScope, SYSTEMS_CHECKED, type InvestigationResult } from "./investigate.js";
 import { buildL2Prompt, L2_PROMPT_VERSION } from "./prompt.js";
 import { BriefOutput } from "./model-output.js";
@@ -31,7 +31,7 @@ export interface L2Input {
 }
 
 export type L2Result =
-  | { escalated: false; why: "disabled" | "not_eligible" | "anonymous" | "already_l2" | "no_finding" | "failed"; ordersChecked: string[] }
+  | { escalated: false; why: "disabled" | "not_eligible" | "anonymous" | "already_l2" | "no_finding" | "failed"; ordersChecked: string[]; call?: ModelCallRecord }
   | { escalated: true; ticket: Ticket; packet: HandoffPacket; call: ModelCallRecord; queueLabel: string };
 
 const BRIEF_MAX = 600;
@@ -52,15 +52,17 @@ export class L2Agent {
 
   /** Never loses the L1 ticket: a failure is noted on it and the case stays at L1 (AC-13). */
   async handle(input: L2Input): Promise<L2Result> {
+    const paid: { call?: ModelCallRecord } = {};
     try {
-      return await this.run(input);
+      return await this.run(input, paid);
     } catch (err) {
       this.deps.tickets.note(input.ticket.id, "ai:L2", `L2 investigation failed: ${err instanceof Error ? err.message.slice(0, 160) : "error"}; stays with ${input.ticket.queue}.`);
-      return { escalated: false, why: "failed", ordersChecked: [] };
+      // A model call already made stays in the trace even when a later step fails (AC-16).
+      return { escalated: false, why: "failed", ordersChecked: [], call: paid.call };
     }
   }
 
-  private async run(input: L2Input): Promise<L2Result> {
+  private async run(input: L2Input, paid: { call?: ModelCallRecord }): Promise<L2Result> {
     const { domain } = this.deps;
     const cfg = domain.routing.specialist;
     const l1 = input.packet;
@@ -73,6 +75,7 @@ export class L2Agent {
     // 1. Investigation over this customer's records only (AC-1, AC-5, AC-6).
     const now = this.clock();
     const orders = ordersInScope(this.deps.orders.recentForCustomer(customerId, 20), now);
+    this.deps.audit.record({ tool: "order_lookup", args: { recent: "20", inScope: orders.map((o) => o.id).join(",") }, outcome: `${orders.length} orders in scope`, customerId }); // AC-15
     const rec = this.deps.records.forCustomer(customerId, orders.map((o) => o.id));
     const inv = investigate(orders, rec, l1.transcript);
     if (!inv.findings.length) {
@@ -87,6 +90,7 @@ export class L2Agent {
 
     // 2. One model call: brief + extra hypotheses, grounded by evidence refs (AC-9, AC-11, AC-16).
     const { call, brief, aiHypotheses } = await this.brief(l1, inv, evidence, steps);
+    paid.call = call;
 
     // 3. Packet (AC-7, AC-8) and escalation (AC-2).
     const priority = "high" as const; // AC-4: code rule, never from text
@@ -172,11 +176,12 @@ export class L2Agent {
       Object.assign(call, { model: res.model, tokensIn: res.tokensIn, tokensOut: res.tokensOut, usd: res.usd });
       call.latencyMs = Date.now() - started;
       const out = BriefOutput.parse(extractJson(res.text));
-      brief = clip(out.brief.replace(/\s+/g, " ").trim(), BRIEF_MAX);
+      // Model text is untrusted too: masked like customer text, clipped, labelled (AC-11).
+      brief = clip(redact(out.brief.replace(/\s+/g, " ").trim()), BRIEF_MAX);
       const seen = new Set(inv.hypotheses.map((h) => h.text.toLowerCase()));
       for (const h of out.hypotheses) {
         const refs = [...new Set(h.refs.map((r) => r.trim().toUpperCase()))];
-        const text = clip(h.text.replace(/\s+/g, " ").trim(), 300);
+        const text = clip(redact(h.text.replace(/\s+/g, " ").trim()), 300);
         if (!refs.length || refs.some((r) => !known.has(r))) {
           call.dropped!.push(`hypothesis without known refs: ${clip(text, 60)} [${refs.join(", ").slice(0, 60)}]`);
           continue;

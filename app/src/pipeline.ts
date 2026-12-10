@@ -59,10 +59,16 @@ export class SupportPipeline {
             ticket: r2.ticket,
             trace: addCall(addCall(turn.trace, r.call), r2.call), // L2 AC-16
           };
+        if (r2.call) return { ...this.l1Turn(turn, r), trace: addCall(addCall(turn.trace, r.call), r2.call) }; // L2 failed after its model call
       } catch {
         // L2 AC-13: the L1 ticket and reply stand (L2Agent already noted the failure on the ticket).
       }
     }
+    return this.l1Turn(turn, r);
+  }
+
+  private l1Turn(turn: SupportTurn, r: Awaited<ReturnType<L1Agent["handle"]>>): SupportTurn {
+    const customerAsked = r.packet.reason === "customer_requested";
     const team =
       r.ticket.level === "L2"
         ? (this.domain.routing.specialist?.queueLabel ?? r.category.queueLabel)

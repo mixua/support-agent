@@ -61,3 +61,11 @@ describe("L2 investigation rules (AC-6, AC-8, AC-10)", () => {
     expect(ordersInScope(Array.from({ length: 8 }, (_, i) => mk(`ORD-30${i}0`, "2026-12-01")), now)).toHaveLength(5);
   });
 });
+
+describe("offline stand-in (AC-18)", () => {
+  it("returns a brief from the findings and no extra hypotheses", async () => {
+    const { OfflineProvider } = await import("../llm/offline.js");
+    const res = await new OfflineProvider().complete({ system: "s", user: "u", promptVersion: "l2-v1", maxTokens: 100, context: { task: "l2_brief", message: "m", findings: ["ORD-1 charged twice"], hypotheses: ["double submit"] } });
+    expect(JSON.parse(res.text)).toEqual({ brief: "Records show: ORD-1 charged twice. Most likely: double submit", hypotheses: [] });
+  });
+});
