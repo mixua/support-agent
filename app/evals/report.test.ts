@@ -63,6 +63,27 @@ describe("evaluation report (SPEC-2026-12-10-eval-report)", () => {
     expect(renderMarkdown(two)).toContain("no baseline yet for this provider");
   });
 
+  it("AC-4: the verdict never claims a baseline check that did not happen", () => {
+    const good = ["a", "b", "c"].map((id) => score(id, "L0", "answer"));
+    const rates = ratesOf(summarise(good));
+    const b: Baseline = { caseSet: "l0", version: 1, provider: "openrouter", model: "m", promptVersion: "v", source: "run 1", recordedAt: "t", runs: 1, rates, costPerRequestUsd: 0.01 };
+    const full = buildReport([suite(good, { baseline: b, baselineComparable: true })], targets);
+    expect(full.verdict).toBe("All targets and baselines met");
+    const none = buildReport([suite(good)], targets);
+    expect(none.verdict).toBe("All targets met; baseline comparison incomplete for l0 v1");
+    // A baseline recorded before `selfServed` existed (old live baselines) is only a partial check.
+    const old = buildReport([suite(good, { baseline: { ...b, rates: { ...rates, selfServed: null, clarified: null } }, baselineComparable: true })], targets);
+    expect(old.suites[0]!.baseline).toMatchObject({ notCompared: ["selfServed"] });
+    expect(old.verdict).toContain("incomplete for l0 v1");
+    expect(renderMarkdown(old)).toContain("✅ no worse (partial)");
+  });
+
+  it("AC-5: the cost row shows a miss when a set's cost gate misses", () => {
+    const miss = { name: "cost per request vs baseline", ok: false, detail: "$0.01 vs $0.001 (max x1.5)" };
+    const md = renderMarkdown(buildReport([suite(scores, { gates: [miss] })], targets));
+    expect(md).toMatch(/\| Cost per request \|[^\n]*❌ miss \|/);
+  });
+
   it("AC-6: states the sample size and the smallest gated group as limitations", () => {
     expect(r.limitations[0]).toBe("Sample size: 6 cases × 1 run(s) = 6 scored requests. One request moves a rate over all requests by 16.7 points; differences of a few points are not significant.");
     expect(r.limitations.join(" ")).toContain('"Human request → person" has 1 request(s)');

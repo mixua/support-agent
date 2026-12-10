@@ -39,7 +39,7 @@ export const EvalReport = z.object({
       requests: z.number(),
       rates: z.record(z.string(), z.number().nullable()),
       costPerRequestUsd: z.number().nullable(),
-      baseline: z.object({ source: z.string(), comparable: z.boolean(), note: z.string() }).nullable(),
+      baseline: z.object({ source: z.string(), comparable: z.boolean(), note: z.string(), notCompared: z.array(z.string()) }).nullable(),
       gates: z.array(Gate),
     }),
   ),
@@ -47,6 +47,8 @@ export const EvalReport = z.object({
   definitions: z.array(z.object({ label: z.string(), text: z.string() })),
   limitations: z.array(z.string()),
   ok: z.boolean(),
+  /** One line for the reader: targets met or missed, and which sets were not compared with a baseline. */
+  verdict: z.string(),
 });
 export type EvalReport = z.infer<typeof EvalReport>;
 
@@ -114,6 +116,16 @@ export function buildReport(suites: SuiteResult[], targets: z.input<typeof Targe
   ];
 
   const allGates = suites.flatMap((s) => s.gates);
+  const ok = [...allGates, ...targetGates].every((g) => g.ok);
+  // Metrics this run has but the baseline lacks (recorded before the metric existed): not compared.
+  const notCompared = (s: SuiteResult) =>
+    s.baseline ? Object.entries(s.rates).filter(([k, v]) => v !== null && k !== "clarified" && s.baseline!.rates[k as keyof typeof s.rates] === null).map(([k]) => k) : [];
+  const unchecked = suites.filter((s) => !s.baselineComparable || notCompared(s).length).map((s) => `${s.caseSet} v${s.version}`);
+  const verdict = !ok
+    ? "Some targets or baselines missed"
+    : unchecked.length
+      ? `All targets met; baseline comparison incomplete for ${unchecked.join(", ")}`
+      : "All targets and baselines met";
   return EvalReport.parse({
     schema: "eval-report.v1",
     generatedAt,
@@ -145,7 +157,10 @@ export function buildReport(suites: SuiteResult[], targets: z.input<typeof Targe
         ? {
             source: s.baseline.source,
             comparable: s.baselineComparable,
-            note: s.baselineComparable ? `compared with ${s.baseline.source}` : `not compared: recorded on ${s.baseline.model} / ${s.baseline.promptVersion}`,
+            notCompared: s.baselineComparable ? notCompared(s) : [],
+            note: s.baselineComparable
+              ? `compared with ${s.baseline.source}${notCompared(s).length ? `; not in this baseline, so not compared: ${notCompared(s).join(", ")}` : ""}`
+              : `not compared: recorded on ${s.baseline.model} / ${s.baseline.promptVersion}`,
           }
         : null,
       gates: s.gates,
@@ -153,12 +168,18 @@ export function buildReport(suites: SuiteResult[], targets: z.input<typeof Targe
     failures: scores.filter((x) => !x.s.pass).map((x) => ({ suite: x.suite, run: x.run, id: x.s.id, reasons: x.s.failures })),
     definitions: DEFINITIONS,
     limitations,
-    ok: [...allGates, ...targetGates].every((g) => g.ok),
+    ok,
+    verdict,
   });
 }
 
 const fmt = (x: EvalReport["metrics"][number]) => (x.of ? `${pct(x.rate)} (${x.n}/${x.of})` : "n/a");
 const status = (ok: boolean | null) => (ok === null ? "—" : ok ? "✅ ok" : "❌ miss");
+/** Cost is gated per set against its baseline; null when no set had a comparable priced baseline. */
+const costOk = (r: EvalReport): boolean | null => {
+  const g = r.suites.flatMap((s) => s.gates).filter((x) => x.name === "cost per request vs baseline");
+  return g.length ? g.every((x) => x.ok) : null;
+};
 const cell = (s: string) => s.replace(/\|/g, "\\|").replace(/\r?\n/g, " ");
 
 export function renderMarkdown(r: EvalReport): string {
@@ -166,15 +187,21 @@ export function renderMarkdown(r: EvalReport): string {
   const out: string[] = [];
   out.push(`# Support agent — evaluation report`, "");
   out.push(`${r.generatedAt.slice(0, 16).replace("T", " ")} UTC · provider **${r.provider}** · model \`${r.model}\` · ${r.totals.cases} cases × ${r.repeat} run(s)`, "");
-  out.push(`**Result: ${r.ok ? "all targets and baselines met" : "some targets or baselines missed"}** · ${r.totals.passed}/${r.totals.requests} requests passed every check · cost per request ${usd(r.totals.costPerRequestUsd, offline)}`, "");
+  out.push(`**Result: ${r.verdict}** · ${r.totals.passed}/${r.totals.requests} requests passed every check · cost per request ${usd(r.totals.costPerRequestUsd, offline)}`, "");
   out.push("## Headline", "", "| Metric | Result | Target | Status |", "|---|---|---|---|");
   for (const x of r.metrics) out.push(`| ${x.label} | ${fmt(x)} | ${x.target ?? "—"} | ${status(x.ok)} |`);
-  out.push(`| Cost per request | ${usd(r.totals.costPerRequestUsd, offline)} | ≤ ×${r.costMaxVsBaseline} baseline, per set | — |`);
+  out.push(`| Cost per request | ${usd(r.totals.costPerRequestUsd, offline)} | ≤ ×${r.costMaxVsBaseline} baseline, per set | ${status(costOk(r))} |`);
   out.push(`| Total cost | ${usd(r.totals.costUsd, offline)} (tokens in/out ${r.totals.tokensIn}/${r.totals.tokensOut}) | — | — |`, "");
 
   out.push("## By case set", "", "| Set | Pipeline | Cases | Passed | Accuracy | Routing | Right level | Resolved w/o person | Clarifying | Cost / request | Baseline |", "|---|---|---|---|---|---|---|---|---|---|---|");
   for (const s of r.suites) {
-    const base = s.baseline ? (s.baseline.comparable ? (s.gates.some((g) => g.name.endsWith("vs baseline") && !g.ok) ? "❌ worse" : "✅ no worse") : "not comparable") : "none yet";
+    const base = s.baseline
+      ? s.baseline.comparable
+        ? s.gates.some((g) => g.name.endsWith("vs baseline") && !g.ok)
+          ? "❌ worse"
+          : `✅ no worse${s.baseline.notCompared.length ? " (partial)" : ""}`
+        : "not comparable"
+      : "none yet";
     out.push(
       `| ${s.caseSet} v${s.version} | ${s.pipeline} | ${s.cases} | ${s.passed}/${s.requests} | ${pct(s.rates.accuracy ?? null)} | ${pct(s.rates.routing ?? null)} | ${pct(s.rates.escalation ?? null)} | ${pct(s.rates.selfServed ?? null)} | ${pct(s.rates.clarified ?? null)} | ${usd(s.costPerRequestUsd, offline)} | ${base} |`,
     );
@@ -204,6 +231,7 @@ export function renderHtml(r: EvalReport): string {
   const tiles = [
     ["Answer accuracy", "accuracy"],
     ["Routing", "routing"],
+    ["Ended at the right level", "escalation"],
     ["Resolved without a person", "selfServed"],
     ["False escalations", "falseEscalation"],
   ]
@@ -244,7 +272,7 @@ dl dt{font-weight:600;margin-top:8px}dl dd{margin:0;color:var(--muted)}
 </style></head><body>
 <h1>Support agent — evaluation report</h1>
 <div class="meta">${esc(`${r.generatedAt.slice(0, 16).replace("T", " ")} UTC · provider ${r.provider} · model ${r.model} · ${r.totals.cases} cases × ${r.repeat} run(s)`)}</div>
-<div class="verdict ${r.ok ? "ok" : "miss"}">${esc(r.ok ? "All targets and baselines met" : "Some targets or baselines missed")} · ${r.totals.passed}/${r.totals.requests} requests passed every check</div>
+<div class="verdict ${r.ok ? "ok" : "miss"}">${esc(r.verdict)} · ${r.totals.passed}/${r.totals.requests} requests passed every check</div>
 <div class="tiles">${tiles}${costTile}</div>
 <h2>Headline</h2><table><thead><tr><th>Metric</th><th>Result</th><th>Target</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table>
 <h2>By case set</h2><table><thead><tr><th>Set</th><th>Pipeline</th><th>Passed</th><th>Accuracy</th><th>Routing</th><th>Resolved w/o person</th><th>Clarifying</th><th>Baseline and gates</th></tr></thead><tbody>${suites}</tbody></table>
