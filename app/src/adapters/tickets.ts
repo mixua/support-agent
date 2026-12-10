@@ -12,6 +12,9 @@ export interface OpenTicketInput {
   /** Packets to attach, oldest first (L0 packet, then the L1 packet). */
   packets: HandoffPacket[];
   routedNote: string;
+  /** On a repeat handoff, move the open ticket to `queue` if it differs (false for the fallback
+   *  category, so "a person, please" never pulls a ticket out of a specialist queue). Default true. */
+  reroute?: boolean;
 }
 
 export interface TicketsAdapter extends EnvironmentBound {
@@ -39,13 +42,19 @@ export class TestEnvTickets implements TicketsAdapter {
     if (existing && existing.status !== "resolved") {
       // Same conversation handed off again: keep one ticket, append the new packets.
       const known = new Set(existing.packets.map((p) => p.id));
+      const moved = input.reroute !== false && input.queue !== existing.queue;
       const next = Ticket.parse({
         ...existing,
+        queue: moved ? input.queue : existing.queue,
         packets: [...existing.packets, ...input.packets.filter((p) => !known.has(p.id))],
-        events: [...existing.events, { at, actor: "ai:L1", action: "note", note: `handed off again: ${input.routedNote}` }],
+        events: [
+          ...existing.events,
+          { at, actor: "ai:L1", action: "note", note: `handed off again: ${input.routedNote}` },
+          ...(moved ? [{ at, actor: "ai:L1", action: "routed", note: `moved from ${existing.queue}: ${input.routedNote}` }] : []),
+        ],
       });
       Object.assign(existing, next);
-      this.audit.record({ tool: "ticket_update", args: { ticket: existing.id, queue: existing.queue }, outcome: "packet added", customerId: input.customerId });
+      this.audit.record({ tool: "ticket_update", args: { ticket: existing.id, queue: existing.queue }, outcome: moved ? "packet added, re-routed" : "packet added", customerId: input.customerId });
       return { ticket: existing, created: false };
     }
     const ticket = Ticket.parse({
