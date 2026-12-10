@@ -195,3 +195,10 @@ Failure contract: an L2 failure never loses the L1 ticket; the customer is alway
 - AC-11 detail: model-written text (brief, AI hypotheses) is masked with the same e-mail / card-number
   redaction as customer text before it is stored.
 - `evals/targets.json` sets `specialistCompleteMin: 1.0` explicitly.
+
+### Amend 2 (2026-12-10) — independent PR review
+- AC-1 detail: with no injected clock, the 90-day window runs from the fixtures' `domain.json → asOf`
+  (synthetic "today"), else wall time. Without it the scenario order ages out of the window ~90 days
+  after the fixture date and the demo and l2 eval silently stop escalating.
+- AC-17 detail: follow-up turns after escalation append L1 packets to the ticket; the specialist
+  packet is the latest `to: L2` packet (`specialistPacket(ticket)`), which the scorer uses for L2 tickets.

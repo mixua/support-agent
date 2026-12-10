@@ -1,4 +1,9 @@
 import type { HandoffPacket } from "../contracts/handoff.js";
+import type { Ticket } from "../contracts/ticket.js";
+
+/** The packet the specialist works from: the latest L1 → L2 packet. Follow-up turns after the
+ *  escalation append L1 packets to the ticket, so `packets.at(-1)` is not it (AC-17). */
+export const specialistPacket = (t: Ticket | undefined) => t?.packets.filter((p) => p.to === "L2").at(-1);
 
 /** Phrases that would send the specialist back to the customer (AC-10). */
 const ASKS_CUSTOMER = /\b(ask|request|contact)\b[^.]{0,40}\bcustomer\b[^.]{0,40}\b(for|to (send|provide|confirm|share))\b|\bcustomer (should|must|needs? to) (send|provide|confirm|share)\b/i;

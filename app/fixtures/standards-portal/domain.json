@@ -1,5 +1,6 @@
 {
   "name": "Meridian Standards Portal",
   "description": "Fictional online portal that sells technical standards and publications (PDF and print), subscriptions and licenses. All data is synthetic.",
-  "supportHours": "Monday to Friday, 8:00-18:00 US Eastern"
+  "supportHours": "Monday to Friday, 8:00-18:00 US Eastern",
+  "asOf": "2026-12-10"
 }

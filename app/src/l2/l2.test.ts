@@ -5,7 +5,8 @@ import { TestEnvRecords } from "../adapters/records.js";
 import { loadDomain } from "../domain/load.js";
 import { ScriptedProvider } from "../llm/scripted.js";
 import { L2Agent } from "./agent.js";
-import { specialistPacketGaps } from "./required.js";
+import { specialistPacket, specialistPacketGaps } from "./required.js";
+import { createSupport } from "../index.js";
 import { L2_PROMPT_VERSION } from "./prompt.js";
 import { briefed, classified, noAnswer, setupFull, tool } from "../test/helpers.js";
 
@@ -166,6 +167,21 @@ describe("L2 escalation (end-to-end scenario)", () => {
     expect(again.ticket).toMatchObject({ id: r.ticket!.id, level: "L2", queue: "l2-commerce" });
     expect(env.records.calls).toBe(lookups);
     expect(again.reply).toMatch(/Order & Payment Specialists/);
+    // The follow-up appends an L1 packet; the specialist packet is still the one to work from.
+    expect(again.ticket!.packets.at(-1)!.to).toBe("human");
+    expect(specialistPacket(again.ticket)!.id).toBe(r.handoff!.id);
+    expect(specialistPacketGaps(specialistPacket(again.ticket))).toEqual([]);
+  });
+
+  it("AC-1: without an injected clock the order window runs from the fixtures' asOf, not wall time", async () => {
+    const domain = loadDomain();
+    expect(domain.info.asOf).toBeDefined();
+    const env = createSupport({ llm: new ScriptedProvider((req) => (req.context.task === "l1_classify" ? classified("billing") : req.context.task === "l2_brief" ? briefed() : human("")())), domain });
+    const later = { ...domain, info: { ...domain.info, asOf: "2027-06-01" } };
+    const aged = createSupport({ llm: new ScriptedProvider((req) => (req.context.task === "l1_classify" ? classified("billing") : req.context.task === "l2_brief" ? briefed() : human("")())), domain: later });
+    const ask = { customerId: "cust-004", message: DOUBLE, conversationId: "c1" };
+    expect((await env.pipeline.handle(ask)).ticket?.level).toBe("L2");
+    expect((await aged.pipeline.handle(ask)).ticket?.level).toBe("L1"); // ORD-1006 is outside 90 days of 2027-06-01
   });
 });
 

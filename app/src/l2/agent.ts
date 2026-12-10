@@ -45,9 +45,13 @@ const clip = (s: string, n: number) => (s.length <= n ? s : s.slice(0, n - 1) + 
  */
 export class L2Agent {
   private clock: Clock;
+  /** Reference date of the order window: the injected clock, else the fixtures' `asOf`, else now. */
+  private scopeNow: Clock;
   constructor(private deps: L2Deps) {
     assertTestEnvironment([deps.orders, deps.records, deps.tickets]); // AC-15
     this.clock = deps.clock ?? systemClock;
+    const asOf = deps.domain.info.asOf;
+    this.scopeNow = deps.clock ?? (asOf ? () => new Date(asOf) : systemClock);
   }
 
   /** Never loses the L1 ticket: a failure is noted on it and the case stays at L1 (AC-13). */
@@ -74,7 +78,7 @@ export class L2Agent {
 
     // 1. Investigation over this customer's records only (AC-1, AC-5, AC-6).
     const now = this.clock();
-    const orders = ordersInScope(this.deps.orders.recentForCustomer(customerId, 20), now);
+    const orders = ordersInScope(this.deps.orders.recentForCustomer(customerId, 20), this.scopeNow());
     this.deps.audit.record({ tool: "order_lookup", args: { recent: "20", inScope: orders.map((o) => o.id).join(",") }, outcome: `${orders.length} orders in scope`, customerId }); // AC-15
     const rec = this.deps.records.forCustomer(customerId, orders.map((o) => o.id));
     const inv = investigate(orders, rec, l1.transcript);
