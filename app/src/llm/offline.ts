@@ -44,17 +44,31 @@ export class OfflineProvider implements LLMProvider {
   }
 }
 
-/** L1 stand-in: the category whose keyword hints match most customer words; ties → table order. */
+/**
+ * L1 stand-in: the category whose keyword hints match most words of the customer's LATEST message
+ * (ties → table order). Earlier turns count only when the latest message names no topic (a bare
+ * "a person please"), newest first — so a topic switch is not outvoted by the conversation so far.
+ */
 function classify(ctx: ClassifyContext) {
-  const words = ctx.customerTexts.join(" ").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  const earlier = ctx.customerTexts.at(-1) === ctx.message ? ctx.customerTexts.slice(0, -1) : ctx.customerTexts;
+  let best = { id: ctx.fallback, score: 0 };
+  for (const text of [ctx.message, ...[...earlier].reverse()]) {
+    best = topCategory(text, ctx);
+    if (best.score) break;
+  }
+  const need = ctx.message.replace(/\s+/g, " ").trim().slice(0, 160);
+  return { category: best.id, summary: `Customer wrote: "${need}"`, confidence: best.score ? Math.min(0.9, 0.5 + 0.1 * best.score) : 0.4 };
+}
+
+function topCategory(text: string, ctx: ClassifyContext): { id: string; score: number } {
+  const words = text.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
   let best = { id: ctx.fallback, score: 0 };
   for (const c of ctx.categories) {
     const hints = new Set(c.offlineHints.map((h) => h.toLowerCase()));
     const score = words.filter((w) => hints.has(w)).length;
     if (score > best.score) best = { id: c.id, score };
   }
-  const need = ctx.message.replace(/\s+/g, " ").trim().slice(0, 160);
-  return { category: best.id, summary: `Customer wrote: "${need}"`, confidence: best.score ? Math.min(0.9, 0.5 + 0.1 * best.score) : 0.4 };
+  return best;
 }
 
 /** L2 stand-in: a brief stitched from the code findings; adds no hypotheses of its own. */

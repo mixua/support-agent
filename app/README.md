@@ -52,7 +52,7 @@ workflow* (model, repeat, budget) or the `eval-live` label on a PR; one run, cap
 | `src/pipeline.ts` | `createSupport()` wiring L0 → L1 → L2 (`src/index.ts`). |
 | `src/adapters/tickets.ts` | Test-env ticket queues (one open ticket per conversation, audited). |
 | `src/web/` · `web/` | Web demo: `node:http` JSON API over one test environment (`api.ts`), static page with chat, frontline queue, specialist case and evaluation views (`web/app.js`, no build). Spec `specs/2026-12-10-demo-walkthrough/`. The only `src/` module allowed to import `evals/` (to run the offline evaluation from the page). Answers only on localhost names (DNS-rebinding guard) unless `HOST` is set. |
-| `evals/` | Case sets `l0.v1.json` (L0 only), `l1.v1.json` (L0 → L1) and `l2.v1.json` (L0 → L1 → L2), deterministic scorer, runner, report (`report.ts`, JSON schema `eval-report.v1` for the web UI). "Resolved without a person" counts answers and completed actions only; a clarifying question ("please sign in") is reported on its own. |
+| `evals/` | Case sets `l0.v1.json` (L0 only), `l1.v1.json` (L0 → L1), `l1-conversation.v1.json` (multi-turn L0 → L1: topic switch, bare request for a person) and `l2.v1.json` (L0 → L1 → L2), deterministic scorer, runner, report (`report.ts`, JSON schema `eval-report.v1` for the web UI). "Resolved without a person" counts answers and completed actions only; a clarifying question ("please sign in") is reported on its own. |
 
 Test customers: `cust-001` Jane Carter (orders ORD-1001..1003), `cust-002` Omar Haddad (ORD-1004,
 enterprise), `cust-003` Lena Novak (ORD-1005), `cust-004` Priya Shah (ORD-1006 charged twice and

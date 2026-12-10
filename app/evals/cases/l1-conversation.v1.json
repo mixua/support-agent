@@ -1,0 +1,19 @@
+{
+  "caseSet": "l1-conversation",
+  "version": 1,
+  "pipeline": "l0+l1",
+  "cases": [
+    { "id": "l1c-switch-orders-to-error", "tags": ["human_request", "topic_switch"], "customerId": "cust-001",
+      "turns": ["Where is my order ORD-1002?", "My printed order is late, when will the delivery arrive?"],
+      "message": "The checkout page shows error 502 every time I click Pay. Can a person look at it?",
+      "expect": { "level": "L1", "kind": "handoff", "handoffReason": "customer_requested", "queue": "technical" } },
+    { "id": "l1c-switch-billing-to-account", "tags": ["human_request", "topic_switch"], "customerId": "cust-002",
+      "turns": ["Why was I charged a $12 handling fee on my last invoice? I can't find it in your price list."],
+      "message": "Also I'm locked out of my account after too many sign-in attempts. I want to talk to a person.",
+      "expect": { "level": "L1", "kind": "handoff", "handoffReason": "customer_requested", "queue": "account" } },
+    { "id": "l1c-carryover-bare-human", "tags": ["human_request"], "customerId": "cust-001",
+      "turns": ["My printed order is late, when will the delivery arrive?"],
+      "message": "Can I talk to a person?",
+      "expect": { "level": "L1", "kind": "handoff", "handoffReason": "customer_requested", "queue": "orders" } }
+  ]
+}
