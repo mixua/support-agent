@@ -9,7 +9,7 @@ A demo for a business audience: one customer request moves from **L0 AI self-ser
 
 Status: **foundation + L0 + L1 + L2 built** (`specs/2026-12-10-foundation-l0/`,
 `specs/2026-12-10-l1-routing-handoff/`, `specs/2026-12-10-l2-specialist-context/`). The eval report
-and the web UI are next (`specs/ROADMAP.md`). Demo domain: a fictional standards & publications portal.
+(`specs/2026-12-10-eval-report/`) is built; the web UI is next (`specs/ROADMAP.md`). Demo domain: a fictional standards & publications portal.
 
 ## Levels (what the demo must show)
 - **L0 · AI self-service** — answers from a knowledge base with citations; resolves at least one
@@ -52,7 +52,7 @@ and the web UI are next (`specs/ROADMAP.md`). Demo domain: a fictional standards
 
 ## Commands
 - `cd app && pnpm install` · `pnpm test` · `pnpm typecheck` · `pnpm demo`
-  (`--interactive --as cust-001`) · `pnpm eval` (`--cases evals/cases/l1.v1.json` or `l2.v1.json`, `--provider openrouter --repeat N`, `--gate`).
+  (`--interactive --as cust-001`) · `pnpm eval` (all case sets → one report in `evals/results/`; `--cases <file>` for one set, `--provider openrouter --repeat N`, `--gate`).
 
 ## Planning (Spec-Driven Development)
 Every feature goes `spec → plan → implement → verify`, all in one folder

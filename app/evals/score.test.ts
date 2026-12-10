@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkGates, pool, ratesOf, scoreCase, summarise, type EvalCase } from "./score.js";
+import { Baseline, checkGates, pool, ratesOf, scoreCase, summarise, type EvalCase } from "./score.js";
 import type { TurnResult } from "../src/contracts/turn.js";
 
 const trace = { calls: [], retrieved: [], totals: { calls: 0, tokensIn: 0, tokensOut: 0, usd: 0, latencyMs: 0 } };
@@ -50,9 +50,29 @@ describe("acceptance metrics and gates (specs/ROADMAP.md)", () => {
   it("computes false escalations, human-request escalation and resolved-without-person", () => {
     expect(m.falseEscalation).toEqual({ n: 1, of: 3 });
     expect(m.humanRequestEscalation).toEqual({ n: 1, of: 2 });
-    expect(m.resolvedWithoutHuman).toEqual({ n: 3, of: 5 });
+    expect(m.selfServed).toEqual({ n: 3, of: 5 });
+    expect(m.clarified).toEqual({ n: 0, of: 5 });
     expect(m.routing).toBeNull();
     expect(m.ticketComplete).toBeNull();
+  });
+
+  it("AC-7: a clarifying question is neither resolved nor handed off", () => {
+    const ask = scoreCase({ id: "q", customerId: null, message: "m", tags: [], expect: { level: "L0", kind: "clarify" } }, obs(res({ kind: "clarify" })));
+    const done = scoreCase({ id: "a", customerId: null, message: "m", tags: [], expect: { level: "L0" } }, obs(res({ kind: "action" })));
+    const m2 = summarise([ask, done]);
+    expect(ask).toMatchObject({ endedAt: "L0", endedKind: "clarify", pass: true });
+    expect(m2.selfServed).toEqual({ n: 1, of: 2 });
+    expect(m2.clarified).toEqual({ n: 1, of: 2 });
+    expect(m2.falseEscalation).toEqual({ n: 0, of: 2 });
+  });
+
+  it("AC-7: baselines recorded before the split ignore the old metric", () => {
+    const old = Baseline.parse({
+      caseSet: "l0", version: 1, provider: "p", model: "m", promptVersion: "v", source: "s", recordedAt: "t", runs: 1, costPerRequestUsd: 0,
+      rates: { accuracy: 1, escalation: 1, humanRequestEscalation: 1, falseEscalation: 0, resolvedWithoutHuman: 0.9, routing: null },
+    });
+    expect(old.rates).toMatchObject({ selfServed: null, clarified: null });
+    expect(checkGates(summarise([mk("a", "L0", "L1")]), 0, targets, old).map((g) => g.name)).not.toContain("selfServed vs baseline");
   });
 
   it("pools repeated runs instead of averaging rates", () => {
@@ -68,10 +88,10 @@ describe("acceptance metrics and gates (specs/ROADMAP.md)", () => {
     const good = summarise([mk("a", "L0", "L0"), mk("h1", "L1", "L1", ["human_request"])]);
     const baseline = {
       caseSet: "l0", version: 1, provider: "p", model: "m", promptVersion: "l0-v1", source: "s", recordedAt: "t", runs: 1,
-      rates: { ...ratesOf(good), resolvedWithoutHuman: 0.9 }, costPerRequestUsd: 0.001,
+      rates: { ...ratesOf(good), selfServed: 0.9 }, costPerRequestUsd: 0.001,
     };
     const g = checkGates(good, 0.002, targets, baseline);
-    expect(g.filter((x) => !x.ok).map((x) => x.name)).toEqual(["resolvedWithoutHuman vs baseline", "cost per request vs baseline"]);
+    expect(g.filter((x) => !x.ok).map((x) => x.name)).toEqual(["selfServed vs baseline", "cost per request vs baseline"]);
   });
 });
 

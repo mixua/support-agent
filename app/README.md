@@ -22,11 +22,11 @@ so far. One model call writes a brief and may add hypotheses grounded in the evi
 pnpm install
 pnpm demo                                  # scripted L0, L1 and L2 scenarios, offline stand-in model (no key)
 pnpm demo --interactive --as cust-001      # chat as Jane Carter (omit --as for anonymous)
-pnpm eval                                  # L0 eval set: accuracy, escalation, false escalations, cost → evals/results/
-pnpm eval --cases evals/cases/l1.v1.json   # L1 set: routing, human request → person, tickets complete
-pnpm eval --cases evals/cases/l2.v1.json   # L2 set: escalation to the specialist, packets complete, no leaks
-pnpm eval --gate                           # + check targets (evals/targets.json) and the baseline (evals/baselines/)
-pnpm eval --write-baseline                 # record this run as the baseline for its provider/model
+pnpm eval                                  # every case set (L0, L1, L2) → one report: evals/results/report-<provider>.{md,json,html}
+pnpm eval --provider openrouter --repeat 2 # same on a real model (needs OPENROUTER_API_KEY)
+pnpm eval --cases evals/cases/l1.v1.json   # one set only, per-case console output
+pnpm eval --gate                           # + check targets (evals/targets.json) and the baselines (evals/baselines/)
+pnpm eval --write-baseline                 # record this run as the baseline of each set for its provider/model
 OPENROUTER_API_KEY=… pnpm demo             # same, on a real model (LLM_MODEL to override)
 pnpm test && pnpm typecheck                # hermetic, scripted fake model
 ```
@@ -43,7 +43,7 @@ pnpm test && pnpm typecheck                # hermetic, scripted fake model
 | `src/adapters/records.ts` | Test-env payments ledger, licences and system log (read-only, one customer at a time, audited). |
 | `src/pipeline.ts` | `createSupport()` wiring L0 → L1 → L2 (`src/index.ts`). |
 | `src/adapters/tickets.ts` | Test-env ticket queues (one open ticket per conversation, audited). |
-| `evals/` | Case sets `l0.v1.json` (L0 only), `l1.v1.json` (L0 → L1) and `l2.v1.json` (L0 → L1 → L2), deterministic scorer, runner. |
+| `evals/` | Case sets `l0.v1.json` (L0 only), `l1.v1.json` (L0 → L1) and `l2.v1.json` (L0 → L1 → L2), deterministic scorer, runner, report (`report.ts`, JSON schema `eval-report.v1` for the web UI). "Resolved without a person" counts answers and completed actions only; a clarifying question ("please sign in") is reported on its own. |
 
 Test customers: `cust-001` Jane Carter (orders ORD-1001..1003), `cust-002` Omar Haddad (ORD-1004,
 enterprise), `cust-003` Lena Novak (ORD-1005), `cust-004` Priya Shah (ORD-1006 charged twice and
