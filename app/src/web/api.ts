@@ -50,7 +50,15 @@ export interface DemoAppOptions {
   clock?: Clock;
   /** Where eval reports are read from and written to (tests use a temp dir). */
   resultsDir?: string;
+  /** Accept any Host header. Only for a deliberate non-loopback bind (`HOST=…`); by default only
+   *  localhost names are served, which stops DNS-rebinding pages from reading or driving the API. */
+  allowAnyHost?: boolean;
 }
+
+const LOOPBACK_HOST = /^(localhost|127\.0\.0\.1|\[::1\])(:\d{1,5})?$/i;
+/** Bounds for a long-running demo process: oldest conversations are dropped, history is trimmed. */
+export const MAX_CONVERSATIONS = 200;
+export const MAX_HISTORY_TURNS = 40;
 
 /** Level that ended the turn, as the chat shows it. */
 export function levelOf(t: SupportTurn): "L0" | "L1" | "L2" {
@@ -167,10 +175,13 @@ export function createDemoApp(opts: DemoAppOptions = {}) {
       // History lives on the server, keyed by customer too, so the browser cannot forge assistant turns.
       const key = `${customerId ?? "anonymous"}:${conversationId}`;
       const conv = conversations.get(key) ?? { customerId, history: [] };
+      conversations.delete(key); // re-insert: Map order = least recently used first
       conversations.set(key, conv);
+      while (conversations.size > MAX_CONVERSATIONS) conversations.delete(conversations.keys().next().value!);
       const turn = await env.pipeline.handle({ customerId, message, history: [...conv.history], conversationId });
       const at = new Date().toISOString();
       conv.history.push({ role: "customer", text: message, at }, { role: "assistant", text: turn.reply, at });
+      conv.history.splice(0, Math.max(0, conv.history.length - MAX_HISTORY_TURNS));
       return { turn: chatView(turn) };
     }
 
@@ -227,6 +238,9 @@ export function createDemoApp(opts: DemoAppOptions = {}) {
       res.end(JSON.stringify(payload));
     };
     try {
+      if (!opts.allowAnyHost && !LOOPBACK_HOST.test(req.headers.host ?? "")) throw new HttpError(421, "this demo only answers on localhost");
+      const origin = req.headers.origin;
+      if (method !== "GET" && origin && origin !== `http://${req.headers.host}`) throw new HttpError(403, "cross-origin request refused");
       if (!url.pathname.startsWith("/api/")) {
         const s = method === "GET" ? STATIC[url.pathname] : undefined;
         if (!s) throw new HttpError(404, "not found");

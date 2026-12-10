@@ -280,7 +280,11 @@ async function renderEval(data) {
   const runBtn = h("button", { onclick: async (e) => {
     e.target.disabled = true;
     e.target.textContent = "Running every case on the offline model…";
-    try { state.evalIndex = 0; await renderEval(await api("/api/eval/run", {})); }
+    try {
+      const data = await api("/api/eval/run", {});
+      state.evalIndex = Math.max(0, data.reports.findIndex((x) => x.report.provider === "offline")); // show the run just made (AC-7)
+      await renderEval(data);
+    }
     catch (err) { e.target.textContent = `Failed: ${err.message}`; }
   } }, "Run evaluation (offline, free)");
   const realBaselines = data.baselines.filter((b) => b.provider !== "offline");

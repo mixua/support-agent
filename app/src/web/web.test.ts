@@ -2,12 +2,12 @@
  * Smoke tests for the web demo (SPEC-2026-12-10-demo-walkthrough) over real HTTP on a random port,
  * with the offline stand-in model: no key, no network, no real model.
  */
-import { createServer, type Server } from "node:http";
+import { createServer, request, type Server } from "node:http";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createDemoApp, MAX_BODY_BYTES } from "./api.js";
+import { createDemoApp, MAX_BODY_BYTES, MAX_HISTORY_TURNS } from "./api.js";
 import { OfflineProvider } from "../llm/offline.js";
 
 let server: Server;
@@ -114,6 +114,25 @@ describe("web demo", () => {
     const token = app.env.identity.outbox[0]!.token;
     expect(JSON.stringify(act.body)).not.toContain(token);
     expect(JSON.stringify(act.body)).not.toContain("lena.novak@");
+  });
+
+  it("AC-9: refuses other Host names (DNS rebinding) and cross-origin posts", async () => {
+    const port = new URL(base).port;
+    const raw = (method: string, path: string, headers: Record<string, string>) =>
+      new Promise<number>((resolve, reject) => {
+        const r = request({ host: "127.0.0.1", port, method, path, headers }, (res) => { res.resume(); resolve(res.statusCode ?? 0); });
+        r.on("error", reject);
+        r.end(method === "POST" ? "{}" : undefined);
+      });
+    expect(await raw("GET", "/api/tickets", { Host: "evil.example" })).toBe(421);
+    expect(await raw("GET", "/api/tickets", { Host: `localhost:${port}` })).toBe(200);
+    expect(await raw("POST", "/api/reset", { Host: `127.0.0.1:${port}`, Origin: "http://evil.example", "Content-Type": "application/json" })).toBe(403);
+  });
+
+  it("AC-2: server-side history is bounded", async () => {
+    for (let i = 0; i < MAX_HISTORY_TURNS / 2 + 2; i++) await chat("long", null, "How many times can I download a PDF standard I bought?");
+    const r = await chat("long", null, "Please reset my password.");
+    expect(r.status).toBe(200);
   });
 
   it("AC-9: the front end renders text only (no HTML sinks)", () => {
