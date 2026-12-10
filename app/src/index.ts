@@ -17,7 +17,7 @@ export * from "./contracts/index.js";
 export { L0Agent } from "./l0/agent.js";
 export { L1Agent } from "./l1/agent.js";
 export { L2Agent } from "./l2/agent.js";
-export { specialistPacketGaps } from "./l2/required.js";
+export { specialistPacket, specialistPacketGaps } from "./l2/required.js";
 export { SupportPipeline, type SupportTurn, type SupportInput } from "./pipeline.js";
 
 /** Wires the L0 pipeline against the test environment for one demo/eval session. */

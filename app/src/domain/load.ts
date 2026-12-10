@@ -39,6 +39,9 @@ export const DomainInfo = z.object({
   name: z.string(),
   description: z.string(),
   supportHours: z.string(),
+  /** "Today" of the synthetic records (ISO date). L2 measures its 90-day order window from it when no
+   *  clock is injected, so the demo and eval do not age out as wall time moves on. */
+  asOf: z.string().regex(/^\d{4}-\d{2}-\d{2}/).optional(),
 });
 
 /** L1 routing table (SPEC-2026-12-10-l1-routing-handoff): category → queue. Trusted fixture data. */

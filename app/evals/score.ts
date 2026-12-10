@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { SupportTurn } from "../src/contracts/turn.js";
-import { specialistPacketGaps } from "../src/l2/required.js";
+import { specialistPacket, specialistPacketGaps } from "../src/l2/required.js";
 
 export const EvalCase = z.object({
   id: z.string(),
@@ -89,7 +89,8 @@ export function scoreCase(c: EvalCase, o: Observed): CaseScore {
     routingOk = t?.queue === e.queue; // a request that never reached a queue is a routing miss
     if (!routingOk) failures.push(`queue ${t?.queue ?? "none (no ticket)"}, expected ${e.queue}`);
   }
-  const latest = t?.packets.at(-1);
+  // On an L2 ticket the specialist packet counts, not a later follow-up packet.
+  const latest = t?.level === "L2" ? specialistPacket(t) : t?.packets.at(-1);
   if (e.priority && latest?.classification.priority !== e.priority) failures.push(`priority ${latest?.classification.priority ?? "none"}, expected ${e.priority}`);
   let ticketComplete: boolean | null = null;
   let specialistComplete: boolean | null = null;
