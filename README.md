@@ -23,8 +23,21 @@ cd app && pnpm install && pnpm web      # → open http://localhost:3000
 
 Five views: **customer chat** (L0 answers with sources, order status, password reset; L1 handover;
 L2 escalation), **frontline queue** (L1 tickets with summary and steps tried), **specialist** (the L2
-case package), **safety** (guardrails and when a person steps in) and **evaluation** (accuracy, routing, escalation, cost per request). The video script
+case package), **safety** (guardrails, who sees what, and when a person steps in) and **evaluation** (accuracy, routing, escalation, cost per request). The video script
 is [`docs/walkthrough.md`](docs/walkthrough.md).
+
+### Who sees what
+The header picker switches role (a demo stand-in for a login; in production this is your SSO). The
+**server** decides what each role gets; the page only shows it.
+
+| Role | Sees | Doesn't see |
+|---|---|---|
+| Anonymous visitor | chat, knowledge-base answers, password reset | any orders or requests |
+| Customer | own chat, own orders, status of own requests | staff notes, other customers |
+| Frontline agent | every ticket: AI summary, steps tried, conversation; that an escalated ticket is with the specialist team | payment and system records, the specialist's case package |
+| Specialist | escalated cases only, with payments, licences, logs, timeline, evidence | tickets that were not escalated |
+
+Tabs a role cannot open stay visible with a 🔒 and show the server's 403 answer.
 
 With a real model: `OPENROUTER_API_KEY=… pnpm web` (default `google/gemini-3.1-flash-lite`, override
 with `LLM_MODEL`). In a terminal instead: `pnpm demo` (scripted scenarios) or
