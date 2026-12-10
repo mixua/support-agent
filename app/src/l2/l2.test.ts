@@ -153,7 +153,7 @@ describe("L2 escalation (end-to-end scenario)", () => {
     expect(r.handoff!.aiCost.usd).toBeCloseTo(0.0002);
     expect(tools).toEqual(expect.arrayContaining(["order_lookup"]));
     expect(r.trace.totals.calls).toBe(r.trace.calls.length);
-    expect(r.trace.calls.map((c) => c.promptVersion)).toEqual(["l0-v1", "l1-v2", "l2-v1"].slice(3 - r.trace.calls.length));
+    expect(r.trace.calls.map((c) => c.promptVersion)).toEqual(["l0-v1", "l1-v3", "l2-v1"].slice(3 - r.trace.calls.length));
     expect(r.handoff!.aiCost.calls).toBe(2); // L0 used the pre-check (no call), then L1 + L2
     const prod = Object.assign(new TestEnvRecords([], { payments: [], licences: [], events: [] }, new AuditLog()), { environment: "production" as const });
     const d = loadDomain();

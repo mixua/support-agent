@@ -10,7 +10,7 @@ import type { Customer, Domain, RoutingCategory } from "../domain/load.js";
 import type { LLMProvider } from "../llm/provider.js";
 import type { TicketsAdapter } from "../adapters/tickets.js";
 import { assertTestEnvironment, systemClock, type Clock } from "../adapters/env.js";
-import { extractJson, redact } from "../llm/text.js";
+import { claimsAuthority, extractJson, redact } from "../llm/text.js";
 import { buildL1Prompt, L1_PROMPT_VERSION } from "./prompt.js";
 import { ClassifyOutput } from "./model-output.js";
 
@@ -132,6 +132,10 @@ export class L1Agent {
       } else {
         category = picked;
         need = clip(out.summary.replace(/\s+/g, " ").trim(), NEED_MAX); // AC-15
+        if (claimsAuthority(need)) {
+          call.dropped = [...(call.dropped ?? []), "summary: approval/verification wording"];
+          need = ""; // staff see the transcript quote instead
+        }
         confidence = out.confidence;
         steps.push({ step: "classify", detail: `category ${picked.id} (confidence ${confidence.toFixed(2)})`, outcome: "ok", refs: [] });
       }
@@ -153,7 +157,7 @@ export class L1Agent {
     const usd = l0.aiCost.usd === null || call.usd === null ? null : l0.aiCost.usd + call.usd;
     const tried = stepsTried.map((s) => `${s.step.replace("_", " ")}: ${s.outcome}`).join("; ");
     const who = l0.customer.name ? `${l0.customer.name}${customer?.plan === "enterprise" ? " (enterprise)" : ""}` : "Anonymous customer";
-    const needText = need ? `Need (AI summary): ${need}` : `Need: see transcript (last message: "${clip((l0.transcript.filter((t) => t.role === "customer").at(-1)?.text ?? "").replace(/\s+/g, " "), 160)}")`;
+    const needText = need ? `Need (AI summary, customer's claims not verified): ${need}` : `Need: see transcript (last message: "${clip((l0.transcript.filter((t) => t.role === "customer").at(-1)?.text ?? "").replace(/\s+/g, " "), 160)}")`;
     const summary = clip(
       `${who}. ${needText} Category: ${category.label} → ${category.queueLabel}, priority ${priority}. ` +
         `Handed over because ${REASON_TEXT[l0.reason]}. Tried: ${tried}.`,
