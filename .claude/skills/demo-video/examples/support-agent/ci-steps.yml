@@ -1,0 +1,22 @@
+# 1) Under on.workflow_dispatch.inputs in .github/workflows/app.yml:
+      record:
+        description: Also record the demo video on the live model (artifact demo-video)
+        type: boolean
+        default: false
+# 2) At the end of the eval-live job's steps:
+      - name: Record demo video (live model)
+        if: github.event_name == 'workflow_dispatch' && inputs.record == true
+        working-directory: .
+        run: bash demo-video/record-ci.sh
+      - name: Upload demo video
+        if: always() && github.event_name == 'workflow_dispatch' && inputs.record == true
+        uses: actions/upload-artifact@v4
+        with:
+          name: demo-video
+          path: |
+            demo-video/out/silent.mp4
+            demo-video/out/timeline.json
+            demo-video/out/run.log
+            demo-video/out/server.log
+            demo-video/out/png/
+          if-no-files-found: warn

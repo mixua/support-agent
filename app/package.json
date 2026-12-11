@@ -9,7 +9,9 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "demo": "tsx src/cli/demo.ts",
-    "eval": "tsx evals/run.ts"
+    "eval": "tsx evals/run.ts",
+    "probe": "tsx evals/probes.ts",
+    "web": "tsx src/web/server.ts"
   },
   "dependencies": {
     "zod": "^4.1.12"

@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Support demo — L0 → L1 → L2</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">M</span>
+      <div>
+        <div class="brand-name" id="brand-name">Support demo</div>
+        <div class="brand-sub">L0 → L1 → L2 · test environment</div>
+      </div>
+    </div>
+    <nav class="tabs" aria-label="Views">
+      <a href="#chat" data-view="chat"><span class="lock" hidden>🔒</span>1 · Customer chat</a>
+      <a href="#queue" data-view="queue"><span class="lock" hidden>🔒</span>2 · Frontline queue <span class="count" id="count-l1"></span></a>
+      <a href="#specialist" data-view="specialist"><span class="lock" hidden>🔒</span>3 · Specialist <span class="count" id="count-l2"></span></a>
+      <a href="#safety" data-view="safety">4 · Safety</a>
+      <a href="#eval" data-view="eval">5 · Evaluation</a>
+    </nav>
+    <div class="top-right">
+      <label class="picker" title="Demo role picker instead of a login; in production this is your SSO.">
+        <span class="small muted">Signed in as</span>
+        <select id="customer"></select>
+      </label>
+      <span class="model" id="model" title="Model in use"></span>
+      <button class="ghost" id="reset" title="Clear every ticket and conversation">Reset demo</button>
+    </div>
+  </header>
+  <div class="rolebar" id="rolebar" role="status" aria-live="polite"></div>
+
+  <main>
+    <!-- 1 · Customer chat -->
+    <section class="view" id="view-chat">
+      <aside class="side">
+        <button class="ghost wide" id="new-conv">New conversation</button>
+        <div id="account" class="account"></div>
+        <h3>Try a request</h3>
+        <div id="samples" class="samples"></div>
+        <h3>Behind the scenes (demo only)</h3>
+        <div id="activity" class="activity"><p class="muted">No tool calls yet.</p></div>
+      </aside>
+      <div class="chat">
+        <div class="legend">
+          <span class="pill l0">L0 · AI self-service</span>
+          <span class="pill l1">L1 · Frontline person</span>
+          <span class="pill l2">L2 · Specialist</span>
+          <span class="muted small">Each reply shows who handled it, its sources and its AI cost.</span>
+        </div>
+        <div id="messages" class="messages" aria-live="polite"></div>
+        <form id="composer" class="composer">
+          <textarea id="input" rows="2" maxlength="2000" placeholder="Write as the customer… (Enter to send, Shift+Enter for a new line)"></textarea>
+          <button type="submit" id="send">Send</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- 2 · Frontline queue -->
+    <section class="view" id="view-queue" hidden>
+      <aside class="side list" id="queue-list"></aside>
+      <div class="detail" id="queue-detail"></div>
+    </section>
+
+    <!-- 3 · Specialist -->
+    <section class="view" id="view-specialist" hidden>
+      <aside class="side list" id="spec-list"></aside>
+      <div class="detail" id="spec-detail"></div>
+    </section>
+
+    <!-- Shown instead of a view the current role may not open -->
+    <section class="view single" id="view-locked" hidden>
+      <div class="detail" id="locked-detail"></div>
+    </section>
+
+    <!-- 4 · How it stays safe (static) -->
+    <section class="view single" id="view-safety" hidden>
+      <div class="detail" id="safety-detail"></div>
+    </section>
+
+    <!-- 5 · Evaluation -->
+    <section class="view single" id="view-eval" hidden>
+      <div class="detail" id="eval-detail"></div>
+    </section>
+  </main>
+
+  <dialog id="kb-dialog">
+    <form method="dialog"><button class="ghost close" aria-label="Close">✕</button></form>
+    <div class="kb-id" id="kb-id"></div>
+    <h2 id="kb-title"></h2>
+    <pre id="kb-body"></pre>
+  </dialog>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
