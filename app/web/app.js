@@ -214,7 +214,7 @@ async function openKb(id) {
   const a = await api(`/api/kb/${encodeURIComponent(id)}`);
   $("kb-id").textContent = a.id;
   $("kb-title").textContent = a.title;
-  $("kb-body").textContent = a.body;
+  $("kb-body").textContent = a.body.replaceAll("**", "");
   $("kb-dialog").showModal();
 }
 
