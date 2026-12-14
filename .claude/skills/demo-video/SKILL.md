@@ -1,6 +1,6 @@
 ---
 name: demo-video
-description: Make a narrated product demo video of a web page with a natural local voice (Kokoro "Heart", female US English), smooth cursor, highlights and no subtitles. Use when asked to record, re-record or update a demo video or walkthrough, or to voice a script.
+description: Make a narrated product demo video of a web page with a natural local voice (Kokoro "Heart" in English, HolosTTS in Ukrainian), smooth cursor, highlights and no subtitles. Use when asked to record, re-record or update a demo video or walkthrough, or to voice a script.
 ---
 
 # Narrated demo video
@@ -34,7 +34,16 @@ owner before downloading. Then `npm ci` in `scripts/`. No Chrome: set `CHROME=/p
    say so and ask the owner to listen.
 
 Another voice: make 25–30 s samples of the real script, let the owner pick, and only then record.
-Use `VOICE=` and `LANG_CODE=` with `tts.py`. Kokoro has no Ukrainian.
+Use `VOICE=` and `LANG_CODE=` with `tts.py`.
+
+## Ukrainian
+Default: HolosTTS `Speaker_84` (male). Run `scripts/setup-uk.sh` once (~325 MB; ask before downloading on a
+new machine), then `LANG_CODE=uk` with `tts.py`.
+- Put the stress mark (U+0301) after the stressed vowel in every `say` word with two or more vowels: `Це слу́жба підтри́мки`.
+  Write numbers, names and abbreviations as Ukrainian words ("сорок два", "ел нуль"). `tts.py` lists what it can't read.
+- The model is MIT, but its author says the preset voices were taken without their owners' consent and advises
+  agreeing with the owner, or mixing voices, for commercial use. Remind the project owner before a video is
+  published or goes to a client.
 
 ## Support-agent specifics
 - **Offline rehearsal (free):** `cd app && PORT=3111 pnpm web`, then record. Only check `1e` ("not live") may fail.

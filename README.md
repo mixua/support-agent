@@ -12,14 +12,27 @@ A demo for a business audience of how a customer request moves through support l
 ## Watch the demo (4 minutes)
 [![Demo video: a frontline agent sees the ticket but not the specialist case; the bar says who sees what](docs/video/demo-live.jpg)](docs/video/demo-live.mp4)
 
-Recorded on the live model with synthetic data and a computer voice-over. Click the picture to play.
+Recorded on the live model with synthetic data and a computer-generated voice-over. Click the picture to play. To re-record it, see the [`demo-video`](.claude/skills/demo-video/SKILL.md) skill.
 
 ## Run the demo
-Needs Node ≥ 22 and pnpm. No API key needed: without one the demo uses an offline stand-in model.
+Needs [Node.js](https://nodejs.org) 22 or newer and pnpm (`corepack enable pnpm`, or `npm install -g pnpm`).
+No API key needed: without one the demo uses an offline stand-in model, free and with no network.
 
 ```bash
-cd app && pnpm install && pnpm web      # → open http://localhost:3000
+git clone https://github.com/mixua/support-agent.git
+cd support-agent/app
+pnpm install
+pnpm web                                # → open http://localhost:3000
 ```
+
+Stop it with Ctrl+C. **Reset demo** in the header clears tickets and conversations before a presentation.
+
+### Show it to others
+- Another port: `PORT=3100 pnpm web`.
+- Other devices on your network: `HOST=0.0.0.0 pnpm web`, then open `http://<this computer's IP>:3000`.
+  There is no login, so anyone who can reach it can use it, and with a key they spend your model budget.
+  Use a trusted network, keep the default budget cap (`LLM_BUDGET_USD`, $1 per run), and don't expose it to the internet.
+- Checks before a demo: `pnpm typecheck && pnpm test && pnpm eval --provider offline`.
 
 Five views: **customer chat** (L0 answers with sources, order status, password reset; L1 handover;
 L2 escalation), **frontline queue** (L1 tickets with summary and steps tried), **specialist** (the L2
@@ -116,6 +129,6 @@ step of [`specs/ROADMAP.md`](specs/ROADMAP.md).
 | [`specs/`](specs/) | Spec-Driven Development: one folder per feature with spec → plan → verification |
 | [`TESTING.md`](TESTING.md) | Testing and evaluation strategy |
 | [`.claude/agents/`](.claude/agents/) | spec-creator, implementation-planner, implementer, reviewers, … |
-| [`.claude/skills/`](.claude/skills/) | `/run-plan`, `/pr-self-review`, `/engineering-insights` |
+| [`.claude/skills/`](.claude/skills/) | `/run-plan`, `/pr-self-review`, `/engineering-insights`, `demo-video` (re-records the narrated demo video) |
 
 The process and tooling are ported from the dev-digest project and adapted to this demo.
