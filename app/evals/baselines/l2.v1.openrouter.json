@@ -2,11 +2,11 @@
   "caseSet": "l2",
   "version": 1,
   "provider": "openrouter",
-  "model": "anthropic/claude-haiku-4.5",
-  "promptVersion": "l0-v1+l1-v1+l2-v1",
-  "source": "GitHub Actions run 48579680297 (eval-live on 29392ab, 2 runs)",
-  "recordedAt": "2026-12-10T15:25:49.990Z",
-  "runs": 2,
+  "model": "google/gemini-3.1-flash-lite",
+  "promptVersion": "l0-v1+l1-v3+l2-v1",
+  "source": "GitHub Actions run 48634157779",
+  "recordedAt": "2026-12-10T20:00:13.823Z",
+  "runs": 3,
   "rates": {
     "accuracy": 1,
     "escalation": 1,
@@ -18,5 +18,5 @@
     "ticketComplete": 1,
     "specialistComplete": 1
   },
-  "costPerRequestUsd": 0.0021234999999999995
+  "costPerRequestUsd": 0.0005605833333333333
 }

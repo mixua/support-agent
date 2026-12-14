@@ -9,7 +9,7 @@ import type { AuditLog } from "../adapters/audit.js";
 import { assertTestEnvironment, maskEmail, normaliseEmail, systemClock, type Clock } from "../adapters/env.js";
 import { buildPrompt, PROMPT_VERSION } from "./prompt.js";
 import { extractJson, isAllowedTool, ModelOutput, ToolArgs } from "./model-output.js";
-import { groundingGate } from "./grounding.js";
+import { contentCheck, groundingGate } from "./grounding.js";
 import { buildHandoff } from "./handoff.js";
 import { orderLine, REPLIES } from "./replies.js";
 
@@ -181,6 +181,12 @@ export class L0Agent {
         refs: gate.dropped,
       });
       return handoff("no_grounded_answer", out.intent, out.confidence); // AC-2, AC-4 (keep the model's intent for L1 routing)
+    }
+    const content = contentCheck(out.answer!, gate.kept.map((id) => this.deps.kb.get(id)!).filter(Boolean), `${domain.info.supportHours} ${domain.info.name}`);
+    if (!content.ok) {
+      record.dropped = [...(record.dropped ?? []), content.reason];
+      steps.push({ step: "grounding_gate", detail: `answer dropped: ${content.reason}`, outcome: "dropped", refs: gate.kept });
+      return handoff("no_grounded_answer", out.intent, out.confidence);
     }
     steps.push({ step: "grounding_gate", detail: "answer cited supplied articles", outcome: "ok", refs: gate.kept });
     return done({ kind: "answer", intent: "kb_question", reply: out.answer!.trim(), citations: gate.kept }); // AC-1

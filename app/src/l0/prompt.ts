@@ -6,7 +6,7 @@ export const PROMPT_VERSION = "l0-v1";
 export const INPUT_TOKEN_BUDGET = 6000;
 const MIN_MESSAGE_CHARS = 2000;
 
-import { neutralise } from "../llm/text.js";
+import { neutralise, redactCards } from "../llm/text.js";
 /** AC-18: kept as a re-export; the rule lives in llm/text.ts, shared with L1. */
 export { neutralise };
 
@@ -45,7 +45,7 @@ export function buildPrompt(opts: {
   signedIn: boolean;
 }): BuiltPrompt {
   const system = buildSystemPrompt(opts.domainName, opts.supportHours);
-  const message = neutralise(opts.message).slice(0, 8000);
+  const message = neutralise(redactCards(opts.message)).slice(0, 8000);
   let history = opts.history.slice(-6);
   let articles = [...opts.articles];
 
@@ -54,7 +54,7 @@ export function buildPrompt(opts: {
       ...articles.map((a) => `<kb_article id="${a.id}" title="${neutralise(a.title)}">\n${neutralise(a.body)}\n</kb_article>`),
       `Customer is signed in: ${opts.signedIn ? "yes" : "no"}`,
       history.length
-        ? `<history>\n${history.map((h) => `${h.role}: ${neutralise(h.text)}`).join("\n")}\n</history>`
+        ? `<history>\n${history.map((h) => `${h.role}: ${neutralise(redactCards(h.text))}`).join("\n")}\n</history>`
         : "",
       `<customer_message>\n${msg}\n</customer_message>`,
     ]

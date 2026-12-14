@@ -7,15 +7,14 @@
  *   pnpm eval --require-all                     # exit 1 unless every case passes (offline CI)
  *   pnpm eval --write-baseline                  # record this run as the baseline of each set (commit it)
  */
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { CaseSet, pct, rate, Targets, type Ratio } from "./score.js";
-import { buildReport, renderHtml, renderMarkdown } from "./report.js";
+import { pct, rate, type Ratio } from "./score.js";
+import { buildReport } from "./report.js";
 import { baselineOf, runSuite, type SuiteResult } from "./suite.js";
+import { BASELINES_DIR, caseSetFiles, loadCaseSet, loadTargets, RESULTS_DIR, writeReport } from "./all.js";
 
-const here = dirname(fileURLToPath(import.meta.url));
 const { values } = parseArgs({
   options: {
     provider: { type: "string" },
@@ -28,18 +27,13 @@ const { values } = parseArgs({
   },
 });
 
-const targets = Targets.parse(JSON.parse(readFileSync(join(here, "targets.json"), "utf8")));
+const targets = loadTargets();
 const repeat = Number(values.repeat);
 if (!Number.isInteger(repeat) || repeat < 1) {
   console.error(`--repeat must be a whole number >= 1, got "${values.repeat}"`);
   process.exit(1);
 }
-const files = values.cases
-  ? [values.cases]
-  : readdirSync(join(here, "cases"))
-      .filter((f) => f.endsWith(".json"))
-      .sort()
-      .map((f) => join(here, "cases", f));
+const files = values.cases ? [values.cases] : caseSetFiles();
 if (!files.length) {
   console.error("No case sets in evals/cases/");
   process.exit(1);
@@ -47,23 +41,16 @@ if (!files.length) {
 
 const suites: SuiteResult[] = [];
 for (const f of files) {
-  const set = CaseSet.parse(JSON.parse(readFileSync(f, "utf8")));
-  suites.push(await runSuite(set, { provider: values.provider, repeat, targets, baselinesDir: join(here, "baselines") }));
+  suites.push(await runSuite(loadCaseSet(f), { provider: values.provider, repeat, targets, baselinesDir: BASELINES_DIR }));
 }
 
-const outDir = join(here, "results");
+const outDir = RESULTS_DIR;
 mkdirSync(outDir, { recursive: true });
 const stamp = new Date().toISOString().replace(/[:.]/g, "-");
-const provider = suites[0]!.provider;
 
 if (values.cases) printSuite(suites[0]!);
 else {
-  const report = buildReport(suites, targets);
-  const md = renderMarkdown(report);
-  const base = join(outDir, `report-${provider}`);
-  writeFileSync(`${base}.json`, JSON.stringify(report, null, 2) + "\n");
-  writeFileSync(`${base}.md`, md);
-  writeFileSync(`${base}.html`, renderHtml(report));
+  const { base, md } = writeReport(buildReport(suites, targets));
   if (!values.quiet) console.log(md);
   console.log(`Report: ${base}.md · .json · .html`);
 }

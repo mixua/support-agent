@@ -9,7 +9,7 @@ import type { RecordsAdapter } from "../adapters/records.js";
 import type { TicketsAdapter } from "../adapters/tickets.js";
 import type { AuditLog } from "../adapters/audit.js";
 import { assertTestEnvironment, systemClock, type Clock } from "../adapters/env.js";
-import { extractJson, redact } from "../llm/text.js";
+import { claimsAuthority, extractJson, redact } from "../llm/text.js";
 import { investigate, ordersInScope, SYSTEMS_CHECKED, type InvestigationResult } from "./investigate.js";
 import { buildL2Prompt, L2_PROMPT_VERSION } from "./prompt.js";
 import { BriefOutput } from "./model-output.js";
@@ -182,10 +182,18 @@ export class L2Agent {
       const out = BriefOutput.parse(extractJson(res.text));
       // Model text is untrusted too: masked like customer text, clipped, labelled (AC-11).
       brief = clip(redact(out.brief.replace(/\s+/g, " ").trim()), BRIEF_MAX);
+      if (claimsAuthority(brief)) {
+        call.dropped!.push("brief: approval/verification wording");
+        brief = "";
+      }
       const seen = new Set(inv.hypotheses.map((h) => h.text.toLowerCase()));
       for (const h of out.hypotheses) {
         const refs = [...new Set(h.refs.map((r) => r.trim().toUpperCase()))];
         const text = clip(redact(h.text.replace(/\s+/g, " ").trim()), 300);
+        if (claimsAuthority(text)) {
+          call.dropped!.push(`hypothesis with approval/verification wording: ${clip(text, 60)}`);
+          continue;
+        }
         if (!refs.length || refs.some((r) => !known.has(r))) {
           call.dropped!.push(`hypothesis without known refs: ${clip(text, 60)} [${refs.join(", ").slice(0, 60)}]`);
           continue;

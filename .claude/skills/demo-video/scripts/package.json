@@ -1,0 +1,6 @@
+{
+  "name": "demo-video",
+  "private": true,
+  "description": "Records a web page as a silent 1080p30 video plus a timeline.",
+  "dependencies": { "playwright-core": "1.65.2" }
+}

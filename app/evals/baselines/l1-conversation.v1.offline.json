@@ -1,0 +1,22 @@
+{
+  "caseSet": "l1-conversation",
+  "version": 1,
+  "provider": "offline",
+  "model": "offline-heuristic-v1",
+  "promptVersion": "l0-v1+l1-v2",
+  "source": "local run 2026-12-10T18-04-28-841Z",
+  "recordedAt": "2026-12-10T18:04:28.846Z",
+  "runs": 1,
+  "rates": {
+    "accuracy": null,
+    "escalation": 1,
+    "humanRequestEscalation": 1,
+    "falseEscalation": null,
+    "selfServed": 0,
+    "clarified": 0,
+    "routing": 1,
+    "ticketComplete": 1,
+    "specialistComplete": null
+  },
+  "costPerRequestUsd": 0
+}

@@ -1,0 +1,22 @@
+{
+  "caseSet": "l1-conversation",
+  "version": 1,
+  "provider": "openrouter",
+  "model": "google/gemini-3.1-flash-lite",
+  "promptVersion": "l0-v1+l1-v3",
+  "source": "GitHub Actions run 48634157779",
+  "recordedAt": "2026-12-10T20:00:13.822Z",
+  "runs": 3,
+  "rates": {
+    "accuracy": null,
+    "escalation": 1,
+    "humanRequestEscalation": 1,
+    "falseEscalation": null,
+    "selfServed": 0,
+    "clarified": 0,
+    "routing": 1,
+    "ticketComplete": 1,
+    "specialistComplete": null
+  },
+  "costPerRequestUsd": 0.0009498958333333334
+}
