@@ -1,0 +1,112 @@
+# Head-to-head benchmark (SPEC-2026-12-14-head-to-head-bench), runs that need the OpenRouter key.
+#   Our pipeline and Parlant on the same model through OpenRouter, the same 33 cases, one scorer.
+#   OPT-IN: add the `bench` label to a PR (remove and re-add to run again), or Run workflow.
+#   Spend: our run is capped by LLM_BUDGET_USD; Parlant is not under that cap, so a 3-case smoke run
+#   measures its real cost from the key's usage first and the full run is skipped above the limit.
+#   Results: job summary, artifact, and printed to the log between markers.
+name: bench
+
+on:
+  pull_request:
+    types: [labeled]
+  workflow_dispatch:
+    inputs:
+      model:
+        description: OpenRouter model id (both sides)
+        default: google/gemini-3.1-flash-lite
+      parlant_max_usd_per_case:
+        description: Skip the full Parlant run if the smoke run costs more per case
+        default: '0.02'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bench-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bench:
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'bench'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: app
+    env:
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+      LLM_MODEL: ${{ inputs.model || 'google/gemini-3.1-flash-lite' }}
+      BENCH_MODEL: ${{ inputs.model || 'google/gemini-3.1-flash-lite' }}
+      LLM_BUDGET_USD: '0.10'
+      MAX_PER_CASE: ${{ inputs.parlant_max_usd_per_case || '0.02' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: app/pnpm-lock.yaml
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pnpm install --frozen-lockfile
+      - name: Key present
+        run: |
+          if [ -z "$OPENROUTER_API_KEY" ]; then echo "OPENROUTER_API_KEY not set"; exit 1; fi
+          echo "usage_before=$(curl -fsS -H "Authorization: Bearer $OPENROUTER_API_KEY" https://openrouter.ai/api/v1/key | jq .data.usage)" >> "$GITHUB_ENV"
+      - name: Ours (OpenRouter)
+        run: pnpm bench --ours --label ours-openrouter
+      - name: Parlant setup
+        run: |
+          python -m venv .venv-parlant
+          .venv-parlant/bin/pip install -q -r ../bench/parlant/requirements.txt
+          pnpm bench --serve > /tmp/serve.log 2>&1 &
+          echo $! > /tmp/serve.pid
+          sleep 5
+          .venv-parlant/bin/python ../bench/parlant/agent.py > /tmp/parlant.log 2>&1 &
+          for i in $(seq 1 90); do
+            if grep -q bench_agent /tmp/parlant.log && curl -s -o /dev/null http://127.0.0.1:8800/agents; then break; fi
+            sleep 2
+          done
+          tail -20 /tmp/parlant.log
+          kill "$(cat /tmp/serve.pid)"
+          sleep 1
+      - name: Parlant smoke run (3 cases) and cost check
+        id: smoke
+        run: |
+          node -e '
+            const s = require("./evals/cases/l1.v1.json");
+            s.cases = s.cases.filter(c => ["l1-human-billing","l1-gap-content","l1-kb-resolved"].includes(c.id));
+            require("fs").writeFileSync("/tmp/smoke.json", JSON.stringify(s));'
+          u0=$(curl -fsS -H "Authorization: Bearer $OPENROUTER_API_KEY" https://openrouter.ai/api/v1/key | jq .data.usage)
+          pnpm bench --agent parlant-smoke=http://127.0.0.1:8800/bench --cases /tmp/smoke.json
+          sleep 20  # usage is reported with a delay
+          u1=$(curl -fsS -H "Authorization: Bearer $OPENROUTER_API_KEY" https://openrouter.ai/api/v1/key | jq .data.usage)
+          per=$(python -c "print(round(($u1-$u0)/3, 5))")
+          echo "Parlant cost per case (smoke): \$$per"
+          echo "per_case=$per" >> "$GITHUB_OUTPUT"
+          rm -f evals/bench/results/parlant-smoke.json
+          python -c "import sys; sys.exit(0 if $per <= $MAX_PER_CASE else 1)" && echo "go=1" >> "$GITHUB_OUTPUT" || echo "go=0" >> "$GITHUB_OUTPUT"
+      - name: Parlant full run
+        if: steps.smoke.outputs.go == '1'
+        run: pnpm bench --agent parlant=http://127.0.0.1:8800/bench
+      - name: Report
+        if: always()
+        run: |
+          u2=$(curl -fsS -H "Authorization: Bearer $OPENROUTER_API_KEY" https://openrouter.ai/api/v1/key | jq .data.usage || echo null)
+          {
+            echo "OpenRouter spend this job: before $usage_before, after $u2 (USD, may lag)"
+            echo "Parlant smoke cost per case: ${{ steps.smoke.outputs.per_case }}"
+            echo
+            cat evals/bench/results/README.md 2>/dev/null || echo "no results"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          for f in evals/bench/results/*.json; do echo "=====BEGIN $f"; cat "$f"; echo "=====END $f"; done
+          tail -50 /tmp/parlant.log || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bench-results
+          path: app/evals/bench/results/
