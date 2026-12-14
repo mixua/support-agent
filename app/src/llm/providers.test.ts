@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { OpenRouterProvider, SpendGuard } from "./openrouter.js";
 import { OfflineProvider } from "./offline.js";
+import { OpenAICompatibleProvider } from "./openai-compatible.js";
 import { DEFAULT_LLM_BUDGET_USD, selectProvider } from "./select.js";
 import type { LLMRequest } from "./provider.js";
 
@@ -95,5 +96,50 @@ describe("LLM providers", () => {
     expect(await ask([...orderTalk, "The page shows error 502. Can a person look at it?"])).toMatchObject({ category: "technical" });
     expect(await ask([...orderTalk, "Can I talk to a person?"])).toMatchObject({ category: "orders" });
     expect(await ask(["Hello", "A person please"])).toMatchObject({ category: "general" });
+  });
+  it("OpenAI-compatible provider posts to the configured server, with key and JSON mode, and reports no cost", async () => {
+    let url = "";
+    let init!: RequestInit;
+    const fake = (async (u: string, i: RequestInit) => {
+      url = u;
+      init = i;
+      return new Response(JSON.stringify({ choices: [{ message: { content: "{}" } }], usage: { prompt_tokens: 50, completion_tokens: 5 } }));
+    }) as unknown as typeof fetch;
+    const res = await new OpenAICompatibleProvider("http://localhost:11434/v1/", "qwen3:8b", "secret", fake).complete(req);
+    expect(url).toBe("http://localhost:11434/v1/chat/completions");
+    expect((init.headers as Record<string, string>).authorization).toBe("Bearer secret");
+    const body = JSON.parse(String(init.body));
+    expect(body).toMatchObject({ model: "qwen3:8b", temperature: 0, response_format: { type: "json_object" } });
+    expect(body.provider).toBeUndefined(); // OpenRouter-only field
+    expect(res).toMatchObject({ model: "qwen3:8b", tokensIn: 50, tokensOut: 5, usd: null });
+  });
+
+  it("OpenAI-compatible provider: no auth header without a key, JSON mode can be turned off, HTTP errors surface", async () => {
+    let init!: RequestInit;
+    const ok = (async (_u: string, i: RequestInit) => {
+      init = i;
+      return new Response(JSON.stringify({ choices: [{ message: { content: "{}" } }], usage: { cost: 0.0002 } }));
+    }) as unknown as typeof fetch;
+    const res = await new OpenAICompatibleProvider("http://h/v1", "m", undefined, ok, 1000, false).complete(req);
+    expect((init.headers as Record<string, string>).authorization).toBeUndefined();
+    expect(JSON.parse(String(init.body)).response_format).toBeUndefined();
+    expect(res.usd).toBe(0.0002); // a gateway that reports cost (LiteLLM)
+    const guard = new SpendGuard(0.0003);
+    const capped = new OpenAICompatibleProvider("http://h/v1", "m", undefined, ok, 1000, true, guard);
+    await capped.complete(req);
+    await capped.complete(req); // 0.0004 reported: over the cap
+    await expect(capped.complete(req)).rejects.toThrow(/budget/);
+    const bad = (async () => new Response("model not found", { status: 404 })) as unknown as typeof fetch;
+    await expect(new OpenAICompatibleProvider("http://h/v1", "m", undefined, bad).complete(req)).rejects.toThrow(/404/);
+  });
+
+  it("selects the OpenAI-compatible provider from env and requires its base URL and model", () => {
+    const p = selectProvider({ LLM_PROVIDER: "openai-compatible", LLM_BASE_URL: "http://localhost:8000/v1", LLM_MODEL: "my-finetune" });
+    expect(p).toMatchObject({ name: "openai-compatible", model: "my-finetune" });
+    // An OpenRouter key in the environment does not win over an explicit choice.
+    expect(selectProvider({ OPENROUTER_API_KEY: "x", LLM_PROVIDER: "openai-compatible", LLM_BASE_URL: "http://h/v1", LLM_MODEL: "m" }).name).toBe("openai-compatible");
+    expect(() => selectProvider({ LLM_PROVIDER: "openai-compatible", LLM_MODEL: "m" })).toThrow(/LLM_BASE_URL/);
+    expect(() => selectProvider({ LLM_PROVIDER: "openai-compatible", LLM_BASE_URL: "http://h/v1" })).toThrow(/LLM_MODEL/);
+    expect(() => selectProvider({ LLM_PROVIDER: "openai-compatible", LLM_BASE_URL: "http://h/v1", LLM_MODEL: "m", LLM_TIMEOUT_MS: "soon" })).toThrow(/LLM_TIMEOUT_MS/);
   });
 });
