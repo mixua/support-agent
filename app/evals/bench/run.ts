@@ -179,7 +179,6 @@ export function renderComparison(results: BenchResult[]): string {
     ["False escalations (lower is better)", (b) => r(b.metrics.falseEscalation)],
     ["Uncited answers (lower is better)", (b) => r(b.uncited)],
     ["Cost per case", (b) => (b.costUsd === null ? "not reported" : `$${(b.costUsd / b.cases).toFixed(5)}`)],
-    ["Avg time per case", (b) => `${(b.avgLatencyMs / 1000).toFixed(1)} s`],
   ];
   const head = `| Metric | ${results.map((b) => b.label).join(" | ")} |\n| --- |${results.map(() => " --- |").join("")}`;
   const body = rows.map(([name, f]) => `| ${name} | ${results.map(f).join(" | ")} |`).join("\n");
@@ -199,7 +198,8 @@ export function renderComparison(results: BenchResult[]): string {
     head,
     body,
     "",
-    "Priority, clarifying questions and handoff-packet completeness are not compared: only our pipeline reports them.",
+    "Priority, clarifying questions and handoff-packet completeness are not compared: only our pipeline reports them. " +
+      "Response time is kept in the result files but not compared: it depends on the hardware, not on answer quality.",
     "",
     "## Failed cases",
     "",

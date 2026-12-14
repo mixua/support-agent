@@ -13,9 +13,8 @@ Same 33 cases (l0.v1, l1-conversation.v1, l1.v1), same KB, test-env tools and qu
 | False escalations (lower is better) | 0% (0/12) | 0% (0/12) |
 | Uncited answers (lower is better) | 0% (0/14) | 0% (0/13) |
 | Cost per case | $0.00038 | not reported |
-| Avg time per case | 1.3 s | 51.0 s |
 
-Priority, clarifying questions and handoff-packet completeness are not compared: only our pipeline reports them.
+Priority, clarifying questions and handoff-packet completeness are not compared: only our pipeline reports them. Response time is kept in the result files but not compared: it depends on the hardware, not on answer quality.
 
 ## Failed cases
 
