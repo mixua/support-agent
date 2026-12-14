@@ -57,23 +57,26 @@ jobs:
         run: |
           if [ -z "$OPENROUTER_API_KEY" ]; then echo "OPENROUTER_API_KEY not set"; exit 1; fi
           echo "usage_before=$(curl -fsS -H "Authorization: Bearer $OPENROUTER_API_KEY" https://openrouter.ai/api/v1/key | jq .data.usage)" >> "$GITHUB_ENV"
-      - name: Ours (OpenRouter)
-        run: pnpm bench --ours --label ours-openrouter
+      - name: Ours (OpenRouter), unless a result is already committed
+        run: |
+          if [ -f evals/bench/results/ours-openrouter.json ]; then echo "ours-openrouter already committed, skipped to save spend"; exit 0; fi
+          pnpm bench --ours --label ours-openrouter
       - name: Parlant setup
         run: |
           python -m venv .venv-parlant
           .venv-parlant/bin/pip install -q -r ../bench/parlant/requirements.txt
           pnpm bench --serve > /tmp/serve.log 2>&1 &
-          echo $! > /tmp/serve.pid
-          sleep 5
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8790/brief > /dev/null && break; sleep 1; done
           .venv-parlant/bin/python ../bench/parlant/agent.py > /tmp/parlant.log 2>&1 &
           for i in $(seq 1 90); do
             if grep -q bench_agent /tmp/parlant.log && curl -s -o /dev/null http://127.0.0.1:8800/agents; then break; fi
             sleep 2
           done
           tail -20 /tmp/parlant.log
-          kill "$(cat /tmp/serve.pid)"
-          sleep 1
+          # pnpm starts node as a child: stop the tool server itself, so the bench run can bind the port.
+          pkill -f "evals/bench/run.ts --serve" || true
+          for i in $(seq 1 10); do curl -sf http://127.0.0.1:8790/brief > /dev/null || break; sleep 1; done
+          grep -q bench_agent /tmp/parlant.log || { echo "Parlant did not start"; exit 1; }
       - name: Parlant smoke run (3 cases) and cost check
         id: smoke
         run: |

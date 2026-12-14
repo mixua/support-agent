@@ -111,7 +111,7 @@ async def main() -> None:
                 reply = await _wait_reply(c, sid, r.json()["offset"])
                 return {"reply": reply, "model": f"parlant/{MODEL}", "usd": None}
 
-    same = f"openrouter:{MODEL}"
+    same = p.ModelConfig(f"openrouter:{MODEL}")  # named routes need a ModelConfig, not a bare string
     async with p.Server(
         port=PORT,
         models={
@@ -123,7 +123,7 @@ async def main() -> None:
             "indexing": same,
             "indexing.*": same,
             "compaction": same,
-            "embedding": "openrouter:openai/text-embedding-3-small",
+            "embedding": p.ModelConfig("openrouter:openai/text-embedding-3-small"),
         },
         session_store="transient",
         customer_store="transient",
