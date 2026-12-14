@@ -12,3 +12,6 @@ coverage/
 
 # pr-self-review local gate state
 .pr-self-review.json
+__pycache__/
+*.pyc
+.venv*/

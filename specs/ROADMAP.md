@@ -11,6 +11,7 @@ Staged plan for the demo. One row = one spec folder. Status: `not started` → `
 | 3 | `l2-specialist-context` | Escalation packet for a complex case: evidence, timeline, ruled-out causes, cost of the AI investigation | 2 | verified (`2026-12-10-l2-specialist-context`) |
 | 4 | `eval-suite` | Versioned case set, scorer for accuracy / routing / escalation, run report and run-to-run comparison | 1, 2, 3 | verified (`2026-12-10-eval-report`) |
 | 5 | `demo-walkthrough` | Scripted demo path and the business-facing view of the results | 4 | verified (`2026-12-10-demo-walkthrough`) |
+| 6 | `head-to-head-bench` | `openai-compatible` provider (self-hosted / own-cloud model) and `pnpm bench`: same cases through our pipeline, Parlant and Dify, one scorer | 4 | built, runs pending (`2026-12-14-head-to-head-bench`) |
 
 Open product questions belong in the matching spec's *Open questions*, not here.
 

@@ -22,7 +22,7 @@ Status: **every roadmap step built**: foundation + L0, L1, L2, the eval report a
 ## Stack (confirmed in SPEC-2026-12-10-foundation-l0)
 - Node ≥ 22, TypeScript ESM, **pnpm**, vitest, zod for every contract and every model output.
 - One LLM seam: an injected `LLMProvider` (`app/src/llm/`): `scripted` fake in tests, `offline`
-  stand-in when no key is set, `openrouter` for real runs. Tests never call a real model.
+  stand-in when no key is set, `openrouter` for real runs, `openai-compatible` for a self-hosted or own-cloud model. Tests never call a real model.
 - External systems (orders, identity, ticket queues) are **adapters with a test-env mock**.
 - L1 queue and priority are chosen by code (routing table + rules); the model only picks a category id.
 - L2 escalation is decided by code rules over the customer's own records; the model only writes the
@@ -51,7 +51,7 @@ Status: **every roadmap step built**: foundation + L0, L1, L2, the eval report a
 
 ## Commands
 - `cd app && pnpm install` · `pnpm test` · `pnpm typecheck` · `pnpm demo`
-  (`--interactive --as cust-001`) · `pnpm web` (web demo, http://localhost:3000) · `pnpm eval` (all case sets → one report in `evals/results/`; `--cases <file>` for one set, `--provider openrouter --repeat N`, `--gate`) · `pnpm probe` (adversarial + repeatability probes, `evals/probes.json`; informational, `--provider`, `--repeat N`).
+  (`--interactive --as cust-001`) · `pnpm web` (web demo, http://localhost:3000) · `pnpm eval` (all case sets → one report in `evals/results/`; `--cases <file>` for one set, `--provider openrouter --repeat N`, `--gate`) · `pnpm probe` (adversarial + repeatability probes, `evals/probes.json`; informational, `--provider`, `--repeat N`) · `pnpm bench` (same cases through our pipeline and other platforms, `bench/README.md`; `--ours`, `--agent name=url`).
 
 ## Planning (Spec-Driven Development)
 Every feature goes `spec → plan → implement → verify`, all in one folder

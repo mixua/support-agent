@@ -113,8 +113,14 @@ To go further:
 | **2. Model in your own cloud account** (Azure OpenAI, AWS Bedrock, Google Vertex) | Stays under your cloud contract, in a region you choose such as the EU | Still a cloud vendor; check its data terms. Often the practical compromise |
 | **3. Mask personal data first** | The provider sees placeholders instead of names, e-mails and order numbers | Masking can miss things; combine with 1 or 2 |
 
-None of the three is built yet. `LLM_MODEL` switches between OpenRouter models; options 1 and 2 need a small
-new provider in `app/src/llm/`, the one place that calls a model.
+Options 1 and 2 are built: any OpenAI-compatible server works with
+`LLM_PROVIDER=openai-compatible LLM_BASE_URL=http://localhost:11434/v1 LLM_MODEL=qwen3:8b` (Ollama shown;
+vLLM, LM Studio, TGI, LiteLLM or a fine-tuned model behind any of them work the same). `LLM_API_KEY` if the
+server needs one, `LLM_TIMEOUT_MS` for slow CPU models. Check quality first with `pnpm eval --provider openai-compatible`.
+
+## Comparing with other platforms
+`pnpm bench` runs the same eval cases through our pipeline and through other agent platforms (Parlant,
+Dify) with the same KB, tools and queue list, and scores them with one scorer. See [`bench/`](bench/README.md).
 
 ## Status
 Built: foundation + L0, L1, L2, the evaluation report and the web demo with its walkthrough — every
